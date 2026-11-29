@@ -91,6 +91,7 @@ button,select,input,textarea { font:inherit; color:var(--text); }
   border-radius:999px;
   padding:9px 15px;
   cursor:pointer;
+  transition:transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
 .btn.pri {
@@ -101,7 +102,7 @@ button,select,input,textarea { font:inherit; color:var(--text); }
 }
 
 .ic { width:40px; height:40px; padding:0; font-size:18px; flex:none; }
-.btn:active { transform:scale(.96); }
+.btn:active { transform:scale(.95); }
 
 .import-btn {
   background:linear-gradient(135deg,var(--accent),#6756e8);
@@ -115,6 +116,7 @@ button,select,input,textarea { font:inherit; color:var(--text); }
   box-shadow:0 5px 16px rgba(var(--rgb),.3);
   cursor:pointer;
   min-width:88px;
+  transition:transform 0.15s ease, opacity 0.2s ease;
 }
 .import-btn:disabled { opacity:.6; }
 
@@ -127,6 +129,11 @@ button,select,input,textarea { font:inherit; color:var(--text); }
   border:1px solid var(--line);
   padding:0 5px 0 13px;
   align-items:center;
+  transition:border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.search:focus-within {
+  border-color:var(--accent);
+  box-shadow:0 0 12px rgba(var(--rgb),.2);
 }
 .search input {
   flex:1;
@@ -154,7 +161,9 @@ select {
   border-radius:999px;
   padding:9px 12px;
   max-width:100%;
+  transition:border-color 0.2s ease;
 }
+select:focus { border-color:var(--accent); outline:none; }
 
 .tabs { display:flex; gap:6px; overflow:auto; scrollbar-width:none; }
 .tabs::-webkit-scrollbar { display:none; }
@@ -165,7 +174,13 @@ select {
   color:var(--accent);
 }
 
-#list { display:flex; flex-direction:column; gap:9px; margin-top:10px; }
+#list {
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  margin-top:10px;
+  transition:opacity 0.25s ease, transform 0.25s ease;
+}
 #list.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
 
 .tc {
@@ -177,6 +192,11 @@ select {
   align-items:center;
   gap:10px;
   min-width:0;
+  transition:transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+.tc:hover {
+  transform:translateY(-2px);
+  border-color:rgba(var(--rgb),.4);
 }
 .tc.active { border-color:var(--accent); box-shadow:0 0 18px rgba(var(--rgb),.25); }
 .tc.played { border-color:rgba(34,197,94,.35); }
@@ -192,7 +212,9 @@ select {
   color:white;
   flex:none;
   font-size:21px;
+  transition:transform 0.3s ease;
 }
+.tc:hover .art { transform:scale(1.05); }
 .grid .art { width:100%; height:95px; font-size:32px; }
 body.noart .art { display:none; }
 
@@ -203,7 +225,8 @@ body.noart .art { display:none; }
 
 .acts { display:flex; gap:4px; justify-content:center; align-items:center; flex:none; }
 .acts .btn { width:33px; height:33px; padding:0; font-size:14px; }
-.fav { color:#ff4d6d; }
+.fav { color:#ff4d6d; transition:transform 0.2s ease; }
+.fav:active { transform:scale(1.2); }
 
 /* BOTTOM PLAYER + LIVE LYRICS */
 #dock {
@@ -219,6 +242,7 @@ body.noart .art { display:none; }
   padding:12px 14px;
   z-index:6;
   box-shadow:0 8px 30px rgba(0,0,0,.35);
+  transition:transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 body.compact #dock { padding:7px 12px; }
@@ -242,8 +266,9 @@ body.compact #dock .sub, body.compact #prog { display:none; }
   font-weight:800;
   text-align:center;
   cursor:pointer;
-  transition:transform .15s,background .2s;
+  transition:transform .15s ease, background .2s ease, box-shadow 0.2s ease;
 }
+#liveLyricBar:hover { box-shadow:0 0 12px rgba(var(--rgb),.25); }
 #liveLyricBar:active { transform:scale(.98); }
 #liveLyricBar .lyric-txt {
   white-space:nowrap;
@@ -262,11 +287,12 @@ body.compact #dock .sub, body.compact #prog { display:none; }
 body.hide-lyrics #liveLyricBar { display:none; }
 
 #prog { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--mut); margin:7px 0; }
-input[type=range] { accent-color:var(--accent); flex:1; width:100%; }
+input[type=range] { accent-color:var(--accent); flex:1; width:100%; cursor:pointer; }
 
 .ctl { display:flex; justify-content:center; align-items:center; gap:10px; }
 .ctl .on { color:var(--accent); border-color:var(--accent); }
-.play { width:52px; height:52px; font-size:21px; }
+.play { width:52px; height:52px; font-size:21px; transition:transform 0.2s ease, box-shadow 0.2s ease; }
+.play:hover { transform:scale(1.05); }
 
 /* FULL-SCREEN SYNCED LYRICS STUDIO + TAP-TO-SEEK + VERSION PICKER */
 #lyricStudio {
@@ -278,8 +304,15 @@ input[type=range] { accent-color:var(--accent); flex:1; width:100%; }
   background:var(--bg);
   padding:calc(14px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));
   overflow:hidden;
+  opacity:0;
+  transform:scale(0.97);
+  transition:opacity 0.3s ease, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
-#lyricStudio.open { display:flex; }
+#lyricStudio.open {
+  display:flex;
+  opacity:1;
+  transform:scale(1);
+}
 
 .studio-glow {
   position:absolute;
@@ -367,7 +400,7 @@ input[type=range] { accent-color:var(--accent); flex:1; width:100%; }
   opacity:.52;
   padding:8px 12px;
   border-radius:14px;
-  transition:transform .22s ease, opacity .22s ease, color .22s ease, background .22s ease;
+  transition:transform .25s cubic-bezier(0.4, 0, 0.2, 1), opacity .25s ease, color .25s ease, background .25s ease;
   cursor:pointer;
   user-select:none;
 }
@@ -414,10 +447,10 @@ input[type=range] { accent-color:var(--accent); flex:1; width:100%; }
   padding:12px;
   margin-bottom:8px;
   cursor:pointer;
-  transition:border-color .15s, transform .15s;
+  transition:border-color .2s ease, transform .2s ease, box-shadow 0.2s ease;
 }
 .lyric-cand:active { transform:scale(.98); }
-.lyric-cand:hover { border-color:var(--accent); }
+.lyric-cand:hover { border-color:var(--accent); box-shadow:0 4px 16px rgba(var(--rgb),.15); }
 .lyric-cand-top {
   display:flex;
   justify-content:space-between;
@@ -453,9 +486,7 @@ input[type=range] { accent-color:var(--accent); flex:1; width:100%; }
   margin-bottom:10px;
 }
 
-/* FLOATING THEME-ACCENTED RISHI VOICE DJ
-   Every colour comes from --accent / --rgb, so the card, ring, glow and the
-   mic symbol all follow the accent colour chosen in Settings. */
+/* FLOATING THEME-ACCENTED RISHI VOICE DJ */
 #rvdj-widget {
   position:fixed;
   right:14px;
@@ -485,8 +516,15 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
   box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 22px rgba(var(--rgb),.35);
   color:var(--text);
   font-size:12px;
+  opacity:0;
+  transform:translateY(8px) scale(0.96);
+  transition:opacity 0.25s ease, transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
-#rvdj-card.open { display:flex; }
+#rvdj-card.open {
+  display:flex;
+  opacity:1;
+  transform:translateY(0) scale(1);
+}
 
 .rvdj-head {
   display:flex;
@@ -513,7 +551,10 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
   font-size:10px;
   font-weight:700;
   cursor:pointer;
+  transition:background 0.2s ease;
 }
+.rvdj-lang-pill:hover { background:rgba(var(--rgb),.3); }
+
 .rvdj-badge {
   border:1px solid rgba(34,197,94,.45);
   background:rgba(34,197,94,.2);
@@ -545,7 +586,7 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
   cursor:pointer;
   flex:none;
   box-shadow:0 6px 20px rgba(var(--rgb),.45),inset 0 0 12px rgba(var(--rgb),.25);
-  transition:transform .2s ease,box-shadow .2s ease;
+  transition:transform .25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow .25s ease;
 }
 #rvdj-fab svg {
   width:26px;
@@ -576,17 +617,24 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
   inset:0;
   background:rgba(0,0,0,.65);
   backdrop-filter:blur(9px);
+  -webkit-backdrop-filter:blur(9px);
   display:none;
   align-items:flex-end;
   justify-content:center;
   z-index:30;
   padding:10px;
+  opacity:0;
+  transition:opacity 0.25s ease;
 }
-.modal.open { display:flex; }
+.modal.open {
+  display:flex;
+  opacity:1;
+}
 
 .panel {
   background:var(--glass);
   backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);
   border:1px solid var(--line);
   width:100%;
   max-width:520px;
@@ -594,6 +642,11 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
   overflow:auto;
   border-radius:26px 26px 18px 18px;
   padding:19px;
+  transform:translateY(20px);
+  transition:transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.modal.open .panel {
+  transform:translateY(0);
 }
 @media(min-width:600px) {
   .modal { align-items:center; }
@@ -623,6 +676,7 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
   position:relative;
   cursor:pointer;
   flex:none;
+  transition:background 0.2s ease;
 }
 .sw:checked { background:var(--accent); }
 .sw::after {
@@ -634,7 +688,7 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
   height:20px;
   border-radius:50%;
   background:white;
-  transition:.2s;
+  transition:left 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .sw:checked::after { left:21px; }
 
@@ -724,7 +778,8 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
   padding:8px 16px;
   box-shadow:0 0 16px var(--pc);
 }
-.hex { width:90px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:6px; }
+.hex { width:90px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:6px; transition:border-color 0.2s ease; }
+.hex:focus { border-color:var(--accent); outline:none; }
 .empty { text-align:center; color:var(--mut); padding:40px 0; }
 
 .edit-panel { max-width:430px; border-radius:26px; padding:23px; }
@@ -748,7 +803,9 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
   border:1px solid var(--line);
   background:var(--card);
   outline:none;
+  transition:border-color 0.2s ease;
 }
+.edit-field input:focus { border-color:var(--accent); }
 .edit-actions { display:flex; gap:10px; margin-top:22px; }
 .edit-actions button { flex:1; padding:12px; border-radius:12px; }
 </style>
@@ -1393,8 +1450,7 @@ function dailyData() {
   return d;
 }
 const hasPlayedToday = id => dailyData().ids.includes(id);
-/* Redrawing the whole song list is heavy; do it once, shortly after the audio
-   work is done, instead of inside every play / pause / ended event. */
+
 let refreshTimer = null;
 function scheduleRefresh() {
   if (refreshTimer) return;
@@ -2009,12 +2065,31 @@ $("tabs").onclick = e => {
   if (!b) return;
   tab = b.dataset.t;
   [...$("tabs").children].forEach(x => x.classList.toggle("on", x === b));
-  render();
+  // Smooth tab switch animation effect
+  const listEl = $("list");
+  listEl.style.opacity = "0";
+  listEl.style.transform = "translateY(6px)";
+  setTimeout(() => {
+    render();
+    listEl.style.opacity = "1";
+    listEl.style.transform = "translateY(0)";
+  }, 150);
 };
 
 $("q").oninput = render;
 $("dir").onchange = render;
-$("viewBtn").onclick = () => { set({ view: st.view === "grid" ? "list" : "grid" }); render(); };
+$("viewBtn").onclick = () => {
+  const newView = st.view === "grid" ? "list" : "grid";
+  set({ view: newView });
+  const listEl = $("list");
+  listEl.style.opacity = "0";
+  listEl.style.transform = "scale(0.98)";
+  setTimeout(() => {
+    render();
+    listEl.style.opacity = "1";
+    listEl.style.transform = "scale(1)";
+  }, 150);
+};
 
 /* 9. PLAYBACK ENGINE (PURE HARDWARE AUDIO + ZERO-DELAY AIRPODS SINGLE-TAP) */
 let pre = null;
@@ -2618,7 +2693,6 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let isListening = false;
 let onlineRec = null;
 
-/* Conversation state: "play a song" -> asks "What mood?" -> next answer is the mood */
 let waitingForMood = false;
 let sessionGreeted = false;
 
@@ -2690,14 +2764,11 @@ function stopAllVoiceListeners() {
   if (onlineRec) {
     const r = onlineRec;
     onlineRec = null;
-    // detach first: abort() fires a late "aborted" error that used to reset the
-    // mood question, overwrite the reply and even resume paused music
     r.onstart = r.onresult = r.onerror = r.onend = null;
     try { r.abort(); } catch (_) {}
   }
 }
 
-/* ---- mood engine ---- */
 const MOOD_KEYWORDS = {
   romantic: ["love", "kadhal", "kaadhal", "kanave", "munbe", "vaseegara", "nenjukkul", "ennai", "anbe", "uyire", "heart", "mazhai", "rain", "poove", "thuli"],
   energetic: ["kuthu", "vaathi", "arabic", "verithanam", "mass", "beat", "dance", "party", "workout", "gym", "beast", "vikram", "rowdy", "fire", "adchi", "bloody"],
@@ -2707,7 +2778,6 @@ const MOOD_KEYWORDS = {
   mass: ["mass", "action", "hero", "beast", "vikram", "rowdy", "fire", "verithanam", "adchi", "bloody"]
 };
 
-/* what the user may SAY for each mood (English + Tamil) */
 const MOOD_REGEX = [
   { key: "happy",     rx: /(happy|joy|festive|upbeat|santhosham|மகிழ்ச்சி)/ },
   { key: "mass",      rx: /(mass|action|hero|energy|peppy|மாஸ்|அடிதடி)/ },
@@ -2741,8 +2811,6 @@ function findSongsByMood(moodKey) {
   return scored.map(x => x.idx);
 }
 
-/* ---- request cleaning & matching ---- */
-// lower-case and drop the punctuation a recogniser may add ("Play a song." -> "play a song")
 const normCmd = s => String(s || "")
   .toLowerCase()
   .replace(/[.,!?;:"“”।]+/g, " ")
@@ -2752,8 +2820,6 @@ const normCmd = s => String(s || "")
 const WAKE_RE = /^(hey\s+rishi|ok\s+rishi|okay\s+rishi|rishi|ஹே\s+ரிஷி|ரிஷி)(\s+|$)/i;
 const stripWake = s => normCmd(s).replace(WAKE_RE, "").trim();
 
-// words that can appear in a "just play something" request; if nothing else is
-// left after removing them, the request has no song name in it
 const GENERIC_FILLER = /\b(please|can|could|you|will|would|play|put|on|start|some|any|a|an|one|the|song|songs|music|track|tracks|something|anything|me|for|paattu|paadal|podu|hey|ok|okay|rishi)\b|பாட்டு|பாடல்கள்|பாடல்|போடு|ஒரு|இசை|ரிஷி|ஹே/gi;
 
 function isGenericPlayRequest(text) {
@@ -2770,8 +2836,6 @@ function cleanVoiceQuery(raw) {
     .trim();
 }
 
-// true only when the WHOLE request is exactly a song title ("Next Level"),
-// not when a title merely contains a word from it ("next song")
 function isExactTitleRequest(alts) {
   return alts.some(alt => {
     const q = skeleton(cleanVoiceQuery(alt));
@@ -2797,7 +2861,7 @@ function scoreSongsByVoice(rawQuery) {
 
     if (qSkel && tSkel === qSkel) score += 120;
     else if (qSkel && tSkel.includes(qSkel) && qSkel.length >= 3) score += 85;
-    else if (tSkel && qSkel.includes(tSkel) && tSkel.length >= 3) score += 80;
+    else if (tSkel && qSkel.includes(tSkel) && qSkel.length >= 3) score += 80;
     if (qSkel && dSkel && (dSkel.includes(qSkel) || qSkel.includes(dSkel)) && qSkel.length >= 3) score += 90;
 
     words.forEach(w => {
@@ -2815,11 +2879,6 @@ function scoreSongsByVoice(rawQuery) {
   return scored;
 }
 
-function findSongsByVoice(rawQuery) {
-  return scoreSongsByVoice(rawQuery).map(x => x.idx);
-}
-
-// best scored match list across all speech-recognition alternatives
 function bestVoiceMatches(alts) {
   let best = [];
   for (const alt of alts) {
@@ -2831,7 +2890,7 @@ function bestVoiceMatches(alts) {
 
 function pickRandomIdx() {
   const all = tracks.map((_, i) => i);
-  const fresh = all.filter(i => i !== cur);   // avoid repeating the loaded song
+  const fresh = all.filter(i => i !== cur);
   const src = fresh.length ? fresh : all;
   return src[Math.floor(Math.random() * src.length)];
 }
@@ -2855,8 +2914,6 @@ function playMoodMix(moodKey) {
   showDjCard(5500);
 }
 
-/* Re-open the mic after Rishi finishes speaking, but never toggle it OFF if the
-   user already tapped it in the meantime. */
 function listenAgain() {
   if (!isListening && !onlineRec) startHybridVoiceDj(false);
 }
@@ -2874,12 +2931,9 @@ async function handleAdvancedOnlineCommand(alts) {
   const cleanAlts = alts.map(stripWake).filter(Boolean);
   const cmd = cleanAlts[0] || "";
 
-  // was Rishi waiting for a mood? any command below cancels the waiting state
   const moodTurn = waitingForMood;
   waitingForMood = false;
 
-  // an exact song title always wins over control words, so a song called "Next"
-  // or "Back" plays instead of skipping ("next song" still skips)
   const exactTitle = tracks.length ? isExactTitleRequest(cleanAlts) : false;
 
   if (/(show\s+lyrics|open\s+lyrics|full\s+lyrics|lyrics\s+screen)/.test(cmd)) {
@@ -2986,8 +3040,6 @@ async function handleAdvancedOnlineCommand(alts) {
     return;
   }
 
-  /* WE JUST ASKED "WHAT MOOD?" -> whatever was said is the mood.
-     exact song title -> that song | known mood -> mood mix | anything else -> random song */
   if (moodTurn) {
     if (exactTitle) {
       const m = bestVoiceMatches(cleanAlts);
@@ -3012,7 +3064,6 @@ async function handleAdvancedOnlineCommand(alts) {
     return;
   }
 
-  /* "PLAY A SONG" / "PLAY SONG" / "PLAY SOME SONG" -> ASK THE MOOD, THEN LISTEN AGAIN */
   if (cleanAlts.some(isGenericPlayRequest)) {
     waitingForMood = true;
     speakDj(isTa ? "என்ன மனநிலை?" : "What mood?", () => setTimeout(listenAgain, 500));
@@ -3036,7 +3087,6 @@ async function handleAdvancedOnlineCommand(alts) {
     return;
   }
 
-  /* A SONG / DIRECTOR NAME -> PLAY IT DIRECTLY (exact title first, then moods, then closest match) */
   if (exactTitle) {
     const m = bestVoiceMatches(cleanAlts);
     if (m.length) { playMatches(m); return; }
@@ -3061,7 +3111,6 @@ async function handleAdvancedOnlineCommand(alts) {
   showDjCard(5500);
 }
 
-/* UNIFIED HYBRID ENTRYPOINT */
 function startHybridVoiceDj(targetSearchBar = false) {
   if (isListening) {
     stopAllVoiceListeners();
@@ -3070,8 +3119,6 @@ function startHybridVoiceDj(targetSearchBar = false) {
 
   updateNetworkModeBadge();
 
-  // Time-aware greeting on the first tap of the session (online mode only),
-  // then the mic opens by itself
   if (!targetSearchBar && !sessionGreeted && navigator.onLine && SR) {
     sessionGreeted = true;
     speakDj(getTimeBasedGreeting(), () => setTimeout(listenAgain, 500));
@@ -3380,7 +3427,6 @@ window.addEventListener("focus", resumeIfSystemPaused);
 window.addEventListener("online", resumeIfSystemPaused);
 
 setInterval(() => {
-  // while the app is on screen, re-check every 2 s; in the background only events act
   if (document.visibilityState === "visible") resumeIfSystemPaused();
   else if (!au.paused) syncMediaPosition();
 }, 2000);
