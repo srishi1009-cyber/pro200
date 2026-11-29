@@ -918,6 +918,10 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
       <label>Shake Phone to Skip Track</label>
       <input type="checkbox" class="sw" id="shakeSkip">
     </div>
+    <div class="set">
+      <label>Keep playing in background (auto-resume after calls, Siri, other apps)</label>
+      <input type="checkbox" class="sw" id="autoResume">
+    </div>
 
     <h3>🎧 Voice DJ &amp; Audio</h3>
     <div class="set">
@@ -1248,6 +1252,7 @@ const DEF = {
   theme: "system",
   accent: "#1d72fe",
   shakeSkip: false,
+  autoResume: true,
   showLyrics: true,
   autoLyrics: true,
   voiceGender: "female",
@@ -2007,6 +2012,64 @@ let wakeLock = null;
 let userPaused = true;
 let mediaArtDataUrl = null;
 
+/* BACKGROUND-PLAY STATE */
+let resumeTimer = null;
+let resumeTries = 0;
+let ignorePauseUntil = 0;   // our own pause inside load() must not trigger auto-resume
+
+function setMediaState(state) {
+  if ("mediaSession" in navigator) {
+    try { navigator.mediaSession.playbackState = state; } catch (_) {}
+  }
+}
+
+function cancelResume() {
+  clearTimeout(resumeTimer);
+  resumeTimer = null;
+  resumeTries = 0;
+}
+
+/* The phone (call, Siri, another app's audio, notification, lock) paused the song,
+   not the user: try to continue. A few attempts with growing gaps, so we never
+   spam or fight another app forever. */
+function scheduleResume() {
+  if (!st.autoResume || userPaused || au.ended || busy || cur < 0) return;
+  if (resumeTimer) return;
+  const delays = [0, 300, 900, 2000, 4000, 8000, 15000];
+  const attempt = () => {
+    resumeTimer = null;
+    if (userPaused || !au.paused || au.ended || cur < 0) { resumeTries = 0; return; }
+    const p = au.play();
+    if (p && p.catch) p.catch(() => {});
+    resumeTries++;
+    if (resumeTries < delays.length) {
+      resumeTimer = setTimeout(attempt, delays[resumeTries]);
+    } else {
+      resumeTries = 0;
+    }
+  };
+  resumeTimer = setTimeout(attempt, delays[0]);
+}
+
+/* Instant paths used by AirPods / lock screen: no waiting, no re-rendering first */
+function fastPlay() {
+  userPaused = false;
+  cancelResume();
+  if (cur < 0 || !au.currentSrc) { play(); return; }
+  setMediaState("playing");
+  const p = au.play();
+  if (p && p.catch) p.catch(() => setMediaState(au.paused ? "paused" : "playing"));
+  requestWakeLock();
+}
+
+function fastPause() {
+  userPaused = true;
+  cancelResume();
+  setMediaState("paused");
+  au.pause();
+  releaseWakeLock();
+}
+
 /* Pre-load icon-512.png as an inline Data URL so MediaSession notification never stalls in background */
 fetch("./icon-512.png")
   .then(r => r.ok ? r.blob() : null)
@@ -2079,13 +2142,17 @@ async function load(i, preUrl) {
     u = URL.createObjectURL(r.blob);
   }
 
-  // Cleanly flush previous buffer instantly to prevent Bluetooth "struck" clicks/stutters
-  au.pause();
+  // Flush the previous buffer to prevent Bluetooth "struck" clicks/stutters.
+  // Only while the app is on screen: pausing in the background can make the
+  // phone drop the audio session, and then the next song never starts.
+  ignorePauseUntil = Date.now() + 400;
+  const visibleNow = document.visibilityState === "visible";
+  if (visibleNow) au.pause();
   if (url) URL.revokeObjectURL(url);
   url = u;
   cur = i;
   au.src = u;
-  au.load();
+  if (visibleNow) au.load();
   au.preservesPitch = true;
   au.playbackRate = +st.speed || 1;
   baseVol();
@@ -2104,6 +2171,7 @@ async function load(i, preUrl) {
 
 async function play() {
   userPaused = false;
+  cancelResume();
   if (cur < 0 && tracks.length) {
     compute();
     const i = view.find(i => !hasPlayedToday(tracks[i].id));
@@ -2123,6 +2191,8 @@ async function play() {
 
 function pause() {
   userPaused = true;
+  cancelResume();
+  setMediaState("paused");
   au.pause();
   releaseWakeLock();
   syncIcons();
@@ -2176,12 +2246,21 @@ let ended = false;
 au.onplay = () => {
   ended = false;
   userPaused = false;
-  count();
+  if (au.currentTime < 3) count();   // count a song once, not on every auto-resume
   syncMediaPosition();
   syncIcons();
 };
+au.onplaying = () => {
+  cancelResume();
+  setMediaState("playing");
+  syncMediaPosition();
+};
 au.onloadedmetadata = syncMediaPosition;
-au.onpause = syncIcons;
+au.onpause = () => {
+  syncIcons();
+  // paused by the phone (not by the user, not by a song change): continue
+  if (!userPaused && !au.ended && Date.now() > ignorePauseUntil) scheduleResume();
+};
 au.onended = () => {
   if (ended) return;
   ended = true;
@@ -2258,12 +2337,21 @@ function media(t) {
     ]
   });
 
+  registerMediaHandlers();
+}
+
+/* Registered once at start-up (and refreshed per song) so AirPods / lock-screen
+   buttons work from the very first tap, in or out of the app. */
+function registerMediaHandlers() {
+  if (!("mediaSession" in navigator)) return;
   const handlers = {
-    play: () => { userPaused = false; play(); },
-    pause: () => { pause(); },
-    stop: () => { pause(); },
-    nexttrack: () => { userPaused = false; go(1); },
-    previoustrack: () => { userPaused = false; prevTrack(); },
+    play: () => fastPlay(),
+    // a pause press while we are already paused means the phone's idea of the state
+    // was stale: treat it as "play" so ONE press always does the right thing
+    pause: () => { if (au.paused) fastPlay(); else fastPause(); },
+    stop: () => fastPause(),
+    nexttrack: () => { userPaused = false; cancelResume(); go(1); },
+    previoustrack: () => { userPaused = false; cancelResume(); prevTrack(); },
     seekto: e => {
       if (e.seekTime != null && isFinite(e.seekTime)) {
         au.currentTime = e.seekTime;
@@ -2271,7 +2359,6 @@ function media(t) {
       }
     }
   };
-
   for (const action in handlers) {
     try { navigator.mediaSession.setActionHandler(action, handlers[action]); } catch (_) {}
   }
@@ -2977,7 +3064,7 @@ const bind = (id, key, conv = x => x, evt = "change") => {
 
 function sync() {
   for (const [id, k] of [
-    ["theme", "theme"], ["shakeSkip", "shakeSkip"],
+    ["theme", "theme"], ["shakeSkip", "shakeSkip"], ["autoResume", "autoResume"],
     ["showLyrics", "showLyrics"], ["autoLyricsToggle", "autoLyrics"],
     ["djGenderSelect", "voiceGender"], ["djLangSelect", "voiceLang"],
     ["autoplay", "autoplay"],
@@ -2997,6 +3084,7 @@ function sync() {
 
 bind("theme", "theme");
 bind("shakeSkip", "shakeSkip");
+bind("autoResume", "autoResume");
 bind("showLyrics", "showLyrics");
 bind("autoLyricsToggle", "autoLyrics");
 bind("djGenderSelect", "voiceGender");
@@ -3151,29 +3239,31 @@ installBtn.onclick = async () => {
 };
 addEventListener("appinstalled", () => { LS.setItem("rishi_pwa_installed", "true"); installBtn.style.display = "none"; });
 
-/* 24-HOUR BACKGROUND KEEP-ALIVE & WATCHDOG */
+/* BACKGROUND KEEP-ALIVE: continue only if the PHONE stopped the song, never if the user did */
+function resumeIfSystemPaused() {
+  if (!st.autoResume || userPaused || cur < 0 || au.ended || busy) return;
+  if (au.paused) scheduleResume();
+  syncMediaPosition();
+}
+
 document.addEventListener("visibilitychange", () => {
-  if (!userPaused && cur >= 0) {
-    if (au.paused && !au.ended && !busy) {
-      au.play().catch(() => {});
-    }
-    syncMediaPosition();
-    if (document.visibilityState === "visible") requestWakeLock();
-  }
+  resumeIfSystemPaused();
+  if (document.visibilityState === "visible" && !userPaused && !au.paused) requestWakeLock();
 });
+window.addEventListener("pageshow", resumeIfSystemPaused);
+window.addEventListener("focus", resumeIfSystemPaused);
+window.addEventListener("online", resumeIfSystemPaused);
 
 setInterval(() => {
-  if (!userPaused && cur >= 0) {
-    if (au.paused && !au.ended && !busy) {
-      au.play().catch(() => {});
-    }
-    syncMediaPosition();
-  }
+  // while the app is on screen, re-check every 2 s; in the background only events act
+  if (document.visibilityState === "visible") resumeIfSystemPaused();
+  else if (!au.paused) syncMediaPosition();
 }, 2000);
 
 /* 14. INIT */
 apply();
 sync();
+registerMediaHandlers();
 
 initDB().then(async () => {
   tracks = await allMeta();
