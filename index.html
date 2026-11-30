@@ -3,7 +3,7 @@
 
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#070b16">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -186,7 +186,7 @@ select {
 }
 select:focus { border-color:var(--accent); outline:none; }
 
-/* DIRECTOR BUTTON (glass) */
+/* STUNNING BLACK GLOSSY "ALL DIRECTORS" BUTTON */
 .dir-btn {
   position:relative;
   overflow:hidden;
@@ -194,36 +194,55 @@ select:focus { border-color:var(--accent); outline:none; }
   min-width:0;
   display:flex;
   align-items:center;
-  gap:9px;
+  gap:10px;
   text-align:left;
-  padding:9px 14px;
+  padding:10px 16px;
   border-radius:999px;
   cursor:pointer;
+  font-family:system-ui, -apple-system, sans-serif;
   font-weight:800;
-  letter-spacing:.3px;
-  background:linear-gradient(135deg, rgba(var(--rgb),.24), rgba(255,255,255,.05));
-  border:1px solid rgba(var(--rgb),.5);
-  -webkit-backdrop-filter:blur(14px) saturate(1.5);
-  backdrop-filter:blur(14px) saturate(1.5);
-  box-shadow:0 4px 18px rgba(var(--rgb),.28), inset 0 1px 0 rgba(255,255,255,.28);
-  transition:transform .15s ease, box-shadow .2s ease;
+  font-size:14px;
+  letter-spacing:.6px;
+  color:#f8fafc;
+  background:linear-gradient(145deg, #181c24, #0b0e14);
+  border:1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter:blur(16px);
+  backdrop-filter:blur(16px);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.6);
+  transition:transform .18s cubic-bezier(0.4, 0, 0.2, 1), box-shadow .22s ease, border-color .22s ease;
 }
-.dir-btn:active { transform:scale(.97); box-shadow:0 0 26px rgba(var(--rgb),.75), inset 0 1px 0 rgba(255,255,255,.35); }
-.dir-btn #dirBtnLabel { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dir-btn:active {
+  transform:scale(.97);
+  box-shadow:0 4px 12px rgba(0, 0, 0, 0.6), inset 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+.dir-btn #dirBtnLabel {
+  flex:1;
+  min-width:0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  background:linear-gradient(135deg, #ffffff, #94a3b8);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
 .dir-count {
   font-size:11px;
   font-weight:900;
-  padding:2px 9px;
+  padding:3px 10px;
   border-radius:999px;
-  background:rgba(var(--rgb),.32);
-  color:var(--text);
-  box-shadow:0 0 10px rgba(var(--rgb),.4);
+  background:rgba(255, 255, 255, 0.08);
+  border:1px solid rgba(255, 255, 255, 0.12);
+  color:var(--accent);
+  box-shadow:0 0 10px rgba(var(--rgb), 0.3);
 }
-.dir-caret { opacity:.85; }
+.dir-caret { opacity:.75; font-size:13px; color:var(--accent); }
 
 .tabs { display:flex; gap:6px; overflow:auto; scrollbar-width:none; }
 .tabs::-webkit-scrollbar { display:none; }
-.tabs .btn { white-space:nowrap; padding:7px 13px; }
+.tabs .btn { white-space:nowrap; padding:7px 14px; font-weight:700; }
 .tabs .btn.on {
   background:rgba(var(--rgb),.18);
   border-color:var(--accent);
@@ -1071,12 +1090,11 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
   .fxpop, .play.playing, #list.enter .tc, .eq i, .modal.open .dir-row, #rvdj-widget.listening #rvdj-fab { animation:none !important; }
 }
 
-/* hover effects only on devices with a real mouse (stops stuck effects on touch screens) */
 @media (hover:hover) {
   .tc:hover { transform:translateY(-2px); border-color:rgba(var(--rgb),.4); }
   .tc:hover .art { transform:scale(1.05); }
   .play:hover { transform:scale(1.05); }
-  .dir-btn:hover { box-shadow:0 6px 26px rgba(var(--rgb),.5), inset 0 1px 0 rgba(255,255,255,.35); }
+  .dir-btn:hover { box-shadow:0 10px 30px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.3); }
   .dir-row:hover { border-color:rgba(var(--rgb),.7); box-shadow:0 0 18px rgba(var(--rgb),.4), inset 0 1px 0 rgba(255,255,255,.25); }
   .s-line:hover { opacity:.85; background:rgba(var(--rgb),.08); }
   .lyric-cand:hover { border-color:var(--accent); box-shadow:0 4px 16px rgba(var(--rgb),.15); }
@@ -2410,7 +2428,6 @@ addEventListener("scroll", () => {
   if (innerHeight + scrollY >= document.body.offsetHeight - 500 && shown < view.length) more();
 });
 
-/* DIRECTORS: list of counts, button label and the glass picker */
 function dirCounts() {
   const m = new Map();
   tracks.forEach(t => { if (t.director) m.set(t.director, (m.get(t.director) || 0) + 1); });
@@ -2495,8 +2512,9 @@ $("dirList").onclick = e => {
   }
 };
 
+/* Tabs with full names for Most Played and Favourites */
 $("tabs").innerHTML = [
-  ["all", "All"], ["recent", "🕘 Recent"], ["most", "🔥 Most played"], ["fav", "♥ Favourites"]
+  ["all", "All"], ["recent", "🕘 Recent"], ["most", "🔥 Most Played"], ["fav", "♥ Favourites"]
 ].map(([k, v]) => `<button class="btn ${k === "all" ? "on" : ""}" data-t="${k}">${v}</button>`).join("");
 
 $("tabs").onclick = e => {
@@ -2534,11 +2552,10 @@ let wakeLock = null;
 let userPaused = true;
 let mediaArtDataUrl = null;
 
-/* BACKGROUND-PLAY STATE */
 let resumeTimer = null;
 let resumeTries = 0;
-let ignorePauseUntil = 0;   // our own pause inside load() must not trigger auto-resume
-let deviceHold = false;     // earbuds were disconnected: do not auto-resume on the phone speaker
+let ignorePauseUntil = 0;
+let deviceHold = false;
 let deviceHoldAt = 0;
 
 function setMediaState(state) {
@@ -2553,13 +2570,9 @@ function cancelResume() {
   resumeTries = 0;
 }
 
-/* The phone (call, Siri, another app's audio, notification, lock) paused the song,
-   not the user: try to continue. A few attempts with growing gaps, so we never
-   spam or fight another app forever. */
 function scheduleResume() {
   if (!st.autoResume || userPaused || au.ended || busy || cur < 0 || deviceHold) return;
   if (resumeTimer) return;
-  // first try waits a moment so an "earbuds disconnected" event can arrive first
   const delays = st.earPause ? [800, 1500, 3000, 5000, 9000, 15000] : [0, 300, 900, 2000, 4000, 8000, 15000];
   const attempt = () => {
     resumeTimer = null;
@@ -2576,7 +2589,6 @@ function scheduleResume() {
   resumeTimer = setTimeout(attempt, delays[0]);
 }
 
-/* Instant paths used by AirPods / lock screen: no waiting, no re-rendering first */
 function fastPlay() {
   userPaused = false;
   deviceHold = false;
@@ -2596,7 +2608,6 @@ function fastPause() {
   releaseWakeLock();
 }
 
-/* Pre-load icon-512.png as an inline Data URL so MediaSession notification never stalls in background */
 fetch("./icon-512.png")
   .then(r => r.ok ? r.blob() : null)
   .then(blob => {
@@ -2637,9 +2648,8 @@ function syncMediaPosition() {
   } catch (_) {}
 }
 
-let shuffleNext = null;   // the random song already chosen for "next" (so preloading matches)
+let shuffleNext = null;
 
-/* peek = plan only: do not consume the queue and treat the current song as already played */
 function pickNext(dir = 1, peek = false) {
   if (dir === 1 && smartQueue.length) {
     const nextIdx = peek ? smartQueue[0] : smartQueue.shift();
@@ -2650,7 +2660,6 @@ function pickNext(dir = 1, peek = false) {
   const base = view.length ? view : tracks.map((t, i) => i);
   let pool = base.filter(i => !hasPlayedToday(tracks[i].id) && !(peek && i === cur));
   if (!pool.length) {
-    // every song has been played today: start a fresh round instead of stopping
     if (!peek) jset(DAILY_KEY, { date: localDate(), ids: [] });
     pool = base.filter(i => base.length === 1 || i !== cur);
   }
@@ -2670,7 +2679,7 @@ function pickNext(dir = 1, peek = false) {
   if (p < 0) return pool[0];
   const n = p + dir;
   if (n >= 0 && n < pool.length) return pool[n];
-  return pool[(n + pool.length) % pool.length];   // wrap around: never just stop
+  return pool[(n + pool.length) % pool.length];
 }
 
 async function load(i, preUrl) {
@@ -2683,9 +2692,6 @@ async function load(i, preUrl) {
     u = URL.createObjectURL(r.blob);
   }
 
-  // Flush the previous buffer to prevent Bluetooth "struck" clicks/stutters.
-  // Only while the app is on screen: pausing in the background can make the
-  // phone drop the audio session, and then the next song never starts.
   ignorePauseUntil = Date.now() + 400;
   const visibleNow = document.visibilityState === "visible";
   if (visibleNow) au.pause();
@@ -2779,11 +2785,6 @@ async function go(dir = 1) {
   }
 }
 
-/* NEXT-SONG PRELOAD
-   While a song plays, the next song's file is read from storage and kept ready.
-   When the song ends, the switch is then instant and synchronous. That keeps the
-   phone's audio session alive in the background, where waiting for the database
-   at that moment is what made the music stop after a song or two. */
 let preloading = false;
 let preloadedForUrl = null;
 
@@ -2805,7 +2806,6 @@ async function preloadNext() {
   }
 }
 
-/* Called inside the 'ended' event with the next song already preloaded */
 function fastSwitch(n) {
   const t = tracks[n];
   const u = pre.url;
@@ -2818,13 +2818,12 @@ function fastSwitch(n) {
   cur = n;
   au.src = u;
   au.preservesPitch = true;
-  au.playbackRate = +st.speed || 1;   // a new source resets the speed
+  au.playbackRate = +st.speed || 1;
   baseVol();
-  const p = au.play();                // synchronous inside 'ended': allowed in the background
+  const p = au.play();
   if (p && p.catch) p.catch(() => scheduleResume());
   if (oldUrl && oldUrl !== u) URL.revokeObjectURL(oldUrl);
   setMediaState("playing");
-  // screen / lock-screen bookkeeping only, the audio is already going
   $("dT").textContent = t.title;
   $("dS").textContent = t.director;
   $("bar").value = 0;
@@ -2845,7 +2844,7 @@ let ended = false;
 au.onplay = () => {
   ended = false;
   userPaused = false;
-  if (au.currentTime < 3) count();   // count a song once, not on every auto-resume
+  if (au.currentTime < 3) count();
   syncMediaPosition();
   syncIcons();
 };
@@ -2853,7 +2852,7 @@ au.onplaying = () => {
   cancelResume();
   setMediaState("playing");
   syncMediaPosition();
-  if (preloadedForUrl !== url) {      // once per song
+  if (preloadedForUrl !== url) {
     preloadedForUrl = url;
     setTimeout(preloadNext, 600);
   }
@@ -2861,7 +2860,6 @@ au.onplaying = () => {
 au.onloadedmetadata = syncMediaPosition;
 au.onpause = () => {
   syncIcons();
-  // paused by the phone (not by the user, not by a song change): continue
   if (!userPaused && !au.ended && Date.now() > ignorePauseUntil) scheduleResume();
 };
 au.onended = () => {
@@ -2889,7 +2887,6 @@ au.onended = () => {
   }
 
   if (st.repeat === "one" && finished) {
-    // repeat-one: start the same song again straight away
     au.currentTime = 0;
     const rp = au.play();
     if (rp && rp.catch) rp.catch(() => scheduleResume());
@@ -2900,9 +2897,9 @@ au.onended = () => {
   setMediaState("playing");
   const n = pickNext(1);
   if (n >= 0 && pre && pre.idx === n && pre.id === tracks[n].id) {
-    fastSwitch(n);            // instant, synchronous: survives the background
+    fastSwitch(n);
   } else {
-    go(1);                    // fallback: read the file from storage first
+    go(1);
   }
 };
 au.onerror = () => { if (!busy && tracks[cur]) go(1); };
@@ -2943,7 +2940,6 @@ $("repBtn").onclick = () => {
   sync();
 };
 
-/* DIRECT ZERO-DELAY AIRPODS / BLUETOOTH MEDIA SESSION (SINGLE-TAP PLAY/PAUSE) */
 function media(t) {
   if (!("mediaSession" in navigator)) return;
   const icon192 = mediaArtDataUrl || new URL("./icon-192.png", location.href).href;
@@ -2962,7 +2958,6 @@ function media(t) {
   registerMediaHandlers();
 }
 
-/* Shows the last earbud / lock-screen buttons the phone sent (Settings > AirPods & Earbuds Powers) */
 const mediaLogLines = [];
 function logMedia(text) {
   const d = new Date();
@@ -2995,12 +2990,7 @@ function seekBy(sec) {
   logMedia("seek " + (sec > 0 ? "+" : "") + sec + "s");
 }
 
-/* ONE PRESS = INSTANT PLAY/PAUSE.
-   - Normal mode: the first command of a press acts at once; the extra command that some
-     earbuds send for the same press (within 450 ms) is ignored, so you never need two presses.
-   - Smart multi-tap (optional): for earbuds that only send play/pause. The first tap still acts
-     instantly. A quick second tap undoes it and means "next", a third "previous", a fourth "favourite". */
-let lastToggleAt = 0;
+let lastMediaAct = 0;
 let tapCount = 0;
 let tapTimer = null;
 let tapBasePlaying = false;
@@ -3014,11 +3004,11 @@ function applyToggle(action) {
 function headsetToggle(action) {
   const now = Date.now();
   const gap = st.multiTap ? 120 : 450;
-  const since = now - lastToggleAt;
+  const since = now - lastMediaAct;
   const dup = since < gap;
   logMedia(action + (dup ? `  (ignored: same press, ${since}ms)` : (st.multiTap ? `  (tap ${tapCount + 1})` : "")));
   if (dup) return;
-  lastToggleAt = now;
+  lastMediaAct = now;
 
   if (!st.multiTap) { applyToggle(action); return; }
 
@@ -3026,11 +3016,11 @@ function headsetToggle(action) {
   clearTimeout(tapTimer);
   if (tapCount === 1) {
     tapBasePlaying = !au.paused;
-    applyToggle(action);                              // instant single tap
+    applyToggle(action);
     tapTimer = setTimeout(() => { tapCount = 0; }, 650);
     return;
   }
-  if (tapCount === 2) (tapBasePlaying ? fastPlay() : fastPause());   // undo the first tap quietly
+  if (tapCount === 2) (tapBasePlaying ? fastPlay() : fastPause());
   tapTimer = setTimeout(() => {
     const n = tapCount;
     tapCount = 0;
@@ -3062,7 +3052,6 @@ function registerMediaHandlers() {
   }
 }
 
-/* KEYBOARD MEDIA KEYS (laptop keyboards, wired headset buttons in Chrome) */
 addEventListener("keydown", e => {
   const tag = (e.target && e.target.tagName || "").toLowerCase();
   if (tag === "input" || tag === "textarea" || tag === "select") return;
@@ -3073,7 +3062,6 @@ addEventListener("keydown", e => {
   else if (e.code === "Space" && e.target === document.body) { e.preventDefault(); au.paused ? play() : pause(); }
 });
 
-/* EARBUDS CONNECT / DISCONNECT: pause when they are removed, optionally resume when they return */
 let outCount = -1;
 
 async function countOutputs() {
@@ -3090,7 +3078,7 @@ async function onDeviceChange() {
   logMedia(`audio device change (${prev} → ${n})`);
   if (n < 0 || prev < 0) return;
 
-  if (n < prev) {                                    // an audio output went away
+  if (n < prev) {
     if (st.earPause && !userPaused && cur >= 0) {
       deviceHold = true;
       deviceHoldAt = Date.now();
@@ -3100,7 +3088,7 @@ async function onDeviceChange() {
       syncIcons();
       flash("🎧 Earbuds disconnected: paused");
     }
-  } else if (n > prev) {                             // an audio output appeared
+  } else if (n > prev) {
     if (st.earResume && deviceHold && Date.now() - deviceHoldAt < 15 * 60 * 1000) {
       flash("🎧 Earbuds connected: playing");
       fastPlay();
