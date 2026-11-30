@@ -1,9 +1,17 @@
+
+
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#070b16">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -42,12 +50,25 @@
   -webkit-tap-highlight-color:transparent;
 }
 
+/* LOCK ZOOM & PREVENT PINCH/DOUBLE-TAP ZOOM */
+html {
+  touch-action:pan-x pan-y;
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+  overflow-x:hidden;
+}
+input[type=range] { touch-action:pan-y; }
+
 body {
+  touch-action:pan-x pan-y;
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
   margin:0;
   background:var(--bg);
   color:var(--text);
   font:15px system-ui,-apple-system,"Noto Sans Tamil",sans-serif;
   padding:0 14px 205px;
+  overflow-x:hidden;
   transition:background .25s,color .25s;
 }
 
@@ -84,6 +105,10 @@ h1 {
 .brand-music { color:var(--accent); text-shadow:0 0 15px rgba(var(--rgb),.5); }
 
 button,select,input,textarea { font:inherit; color:var(--text); }
+
+@media (max-width:600px) {
+  input, select, textarea { font-size:16px; }
+}
 
 .btn {
   border:1px solid var(--line);
@@ -192,7 +217,7 @@ select:focus { border-color:var(--accent); outline:none; }
   align-items:center;
   gap:10px;
   min-width:0;
-  transition:transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  transition:transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 .tc:hover {
   transform:translateY(-2px);
@@ -1170,6 +1195,21 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(console.error);
   });
 }
+
+/* BLOCK PINCH-TO-ZOOM & DOUBLE-TAP ZOOM GLOBALLY */
+["gesturestart", "gesturechange", "gestureend"].forEach(ev =>
+  document.addEventListener(ev, e => e.preventDefault(), { passive: false })
+);
+
+// Block multi-finger pinch gestures while preserving normal scrolling.
+const preventMultiTouchZoom = e => {
+  if (e.touches && e.touches.length > 1) e.preventDefault();
+};
+document.addEventListener("touchstart", preventMultiTouchZoom, { passive: false });
+document.addEventListener("touchmove", preventMultiTouchZoom, { passive: false });
+
+// Block double-tap zoom.
+document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
 
 /* 2. HELPERS */
 const $ = id => document.getElementById(id);
@@ -2861,7 +2901,7 @@ function scoreSongsByVoice(rawQuery) {
 
     if (qSkel && tSkel === qSkel) score += 120;
     else if (qSkel && tSkel.includes(qSkel) && qSkel.length >= 3) score += 85;
-    else if (tSkel && qSkel.includes(tSkel) && qSkel.length >= 3) score += 80;
+    else if (tSkel && qSkel.includes(tSkel) && tSkel.length >= 3) score += 80;
     if (qSkel && dSkel && (dSkel.includes(qSkel) || qSkel.includes(dSkel)) && qSkel.length >= 3) score += 90;
 
     words.forEach(w => {
@@ -3458,3 +3498,6 @@ initDB().then(async () => {
 
 </body>
 </html>
+
+
+
