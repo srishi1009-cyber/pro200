@@ -184,7 +184,7 @@ select {
 }
 select:focus { border-color:var(--accent); outline:none; }
 
-/* STUNNING BLACK GLOSSY "ALL DIRECTORS" BUTTON */
+/* BLACK GLOSSY "ALL DIRECTORS" BUTTON WITH CLEAN NORMAL FONT */
 .dir-btn {
   position:relative;
   overflow:hidden;
@@ -222,9 +222,7 @@ select:focus { border-color:var(--accent); outline:none; }
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
-  background:linear-gradient(135deg, #ffffff, #94a3b8);
-  -webkit-background-clip:text;
-  -webkit-text-fill-color:transparent;
+  color:#ffffff;
 }
 .dir-count {
   font-size:11px;
@@ -238,14 +236,29 @@ select:focus { border-color:var(--accent); outline:none; }
 }
 .dir-caret { opacity:.75; font-size:13px; color:var(--accent); }
 
-.tabs { display:flex; gap:6px; overflow:auto; scrollbar-width:none; }
-.tabs::-webkit-scrollbar { display:none; }
-.tabs .btn { white-space:nowrap; padding:7px 14px; font-weight:700; }
+/* TABS STYLING TO KEEP FULL LABELS DISPLAYED UNBROKEN */
+.tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  white-space: nowrap;
+  padding-bottom: 2px;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tabs .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
 .tabs .btn.on {
-  background:rgba(var(--rgb),.18);
-  border-color:var(--accent);
-  color:var(--accent);
-  box-shadow:0 0 14px rgba(var(--rgb),.3);
+  background: rgba(var(--rgb), .18);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 14px rgba(var(--rgb), .3);
 }
 
 #list {
@@ -266,7 +279,7 @@ select:focus { border-color:var(--accent); outline:none; }
   align-items:center;
   gap:10px;
   min-width:0;
-  transition:transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  transition:transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 .tc.active { border-color:var(--accent); box-shadow:0 0 20px rgba(var(--rgb),.32); }
 .tc.played { border-color:rgba(34,197,94,.35); }
@@ -3397,7 +3410,7 @@ function scoreSongsByVoice(rawQuery) {
 
     if (qSkel && tSkel === qSkel) score += 120;
     else if (qSkel && tSkel.includes(qSkel) && qSkel.length >= 3) score += 85;
-    else if (tSkel && qSkel.includes(tSkel) && qSkel.length >= 3) score += 80;
+    else if (tSkel && qSkel.includes(tSkel) && tSkel.length >= 3) score += 80;
     if (qSkel && dSkel && (dSkel.includes(qSkel) || qSkel.includes(dSkel)) && qSkel.length >= 3) score += 90;
 
     words.forEach(w => {
