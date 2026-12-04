@@ -1,11 +1,3 @@
-
-
-
-
-
-
-
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -199,6 +191,30 @@ select:focus { border-color:var(--accent); outline:none; }
   color:var(--accent);
 }
 
+/* SPOTIFY-STYLE QUEUE BAR */
+#queueHeaderBar {
+  display:none;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:12px 16px;
+  margin-top:8px;
+  border-radius:18px;
+  background:linear-gradient(135deg, rgba(var(--rgb),.16), rgba(124,77,255,.14));
+  border:1px solid rgba(var(--rgb),.38);
+  box-shadow:0 6px 22px rgba(0,0,0,.28);
+}
+#queueHeaderBar.show { display:flex; }
+
+.queue-section-title {
+  font-size:11px;
+  font-weight:900;
+  text-transform:uppercase;
+  letter-spacing:.8px;
+  color:var(--accent);
+  margin:12px 4px 4px;
+}
+
 #list {
   display:flex;
   flex-direction:column;
@@ -217,7 +233,7 @@ select:focus { border-color:var(--accent); outline:none; }
   align-items:center;
   gap:10px;
   min-width:0;
-  transition:transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s ease, box-shadow 0.2s ease, background 0.2s ease;
+  transition:transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.22s ease, box-shadow 0.22s ease, background 0.2s ease;
 }
 .tc:hover {
   transform:translateY(-2px);
@@ -225,7 +241,28 @@ select:focus { border-color:var(--accent); outline:none; }
 }
 .tc.active { border-color:var(--accent); box-shadow:0 0 18px rgba(var(--rgb),.25); }
 .tc.played { border-color:rgba(34,197,94,.35); }
+.tc.q-item { cursor:grab; user-select:none; }
+.tc.q-item:active { cursor:grabbing; }
+.tc.dragging {
+  opacity:0.92;
+  transform:scale(1.03);
+  border-color:var(--accent);
+  box-shadow:0 14px 32px rgba(var(--rgb),.45);
+  z-index:10;
+}
 .grid .tc { flex-direction:column; align-items:stretch; text-align:center; }
+
+.drag-handle {
+  color:var(--mut);
+  font-size:18px;
+  padding:4px 6px;
+  cursor:grab;
+  touch-action:none;
+  flex:none;
+  display:grid;
+  place-items:center;
+}
+.drag-handle:active { color:var(--accent); cursor:grabbing; }
 
 .art {
   width:46px;
@@ -249,9 +286,10 @@ body.noart .art { display:none; }
 .played-label { display:inline-block; color:#22c55e; font-size:10px; font-weight:800; margin-top:4px; }
 
 .acts { display:flex; gap:4px; justify-content:center; align-items:center; flex:none; }
-.acts .btn { width:33px; height:33px; padding:0; font-size:14px; }
+.acts .btn { width:31px; height:31px; padding:0; font-size:13px; }
 .fav { color:#ff4d6d; transition:transform 0.2s ease; }
 .fav:active { transform:scale(1.2); }
+.qbtn { color:var(--accent); font-weight:900; }
 
 /* BOTTOM PLAYER + LIVE LYRICS */
 #dock {
@@ -319,7 +357,7 @@ input[type=range] { accent-color:var(--accent); flex:1; width:100%; cursor:point
 .play { width:52px; height:52px; font-size:21px; transition:transform 0.2s ease, box-shadow 0.2s ease; }
 .play:hover { transform:scale(1.05); }
 
-/* FULL-SCREEN SYNCED LYRICS STUDIO + TAP-TO-SEEK + VERSION PICKER */
+/* FULL-SCREEN SYNCED LYRICS STUDIO */
 #lyricStudio {
   position:fixed;
   inset:0;
@@ -865,6 +903,15 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
   <div class="tabs" id="tabs"></div>
 </header>
 
+<!-- SPOTIFY-STYLE QUEUE BAR -->
+<div id="queueHeaderBar">
+  <span class="sb" id="queueCountLabel" style="font-weight:800;color:var(--text)">0 songs in queue</span>
+  <div class="row">
+    <button type="button" class="btn pri" id="playQueueNowBtn" style="padding:6px 12px;font-size:12px">▶ Play Next</button>
+    <button type="button" class="btn" id="clearQueueBtn" style="padding:6px 12px;font-size:12px">🗑️ Clear Queue</button>
+  </div>
+</div>
+
 <div id="list"></div>
 
 <input type="file" id="files" accept="audio/*" multiple hidden>
@@ -1201,14 +1248,11 @@ if ("serviceWorker" in navigator) {
   document.addEventListener(ev, e => e.preventDefault(), { passive: false })
 );
 
-// Block multi-finger pinch gestures while preserving normal scrolling.
 const preventMultiTouchZoom = e => {
   if (e.touches && e.touches.length > 1) e.preventDefault();
 };
 document.addEventListener("touchstart", preventMultiTouchZoom, { passive: false });
 document.addEventListener("touchmove", preventMultiTouchZoom, { passive: false });
-
-// Block double-tap zoom.
 document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
 
 /* 2. HELPERS */
@@ -1478,7 +1522,7 @@ window.addEventListener("devicemotion", e => {
   }
 });
 
-/* 6. DAILY PLAY STATUS */
+/* 6. DAILY PLAY STATUS & SPOTIFY-STYLE QUEUE */
 const DAILY_KEY = "rishi_played_today_v2";
 function localDate() {
   const d = new Date();
@@ -1490,6 +1534,74 @@ function dailyData() {
   return d;
 }
 const hasPlayedToday = id => dailyData().ids.includes(id);
+
+let tracks = [];
+let cur = -1;
+let url = null;
+let tab = "all";
+let shown = 0;
+let view = [];
+let manualQueue = jget("rishi_manual_queue_v1", []); // User-added Spotify Queue (array of track IDs)
+let smartQueue = [];
+let favs = jget("rishi_favs", []);
+let plays = jget("rishi_plays", {});
+let recent = jget("rishi_recent", []);
+let lyricsMap = jget("rishi_lyrics_v1", {});
+let lyricOffsets = jget("rishi_lyric_offsets_v1", {});
+
+function saveManualQueue() {
+  manualQueue = manualQueue.filter(id => tracks.some(t => t.id === id));
+  jset("rishi_manual_queue_v1", manualQueue);
+  updateQueueUI();
+  // Refresh preloaded next track so adding to queue immediately takes priority after the current song
+  if (cur >= 0 && !au.paused) {
+    if (pre) { URL.revokeObjectURL(pre.url); pre = null; }
+    preloadNext();
+  }
+}
+
+function addToManualQueue(id) {
+  if (!id) return;
+  manualQueue.push(id);
+  saveManualQueue();
+}
+
+function removeFromManualQueueAt(qIdx) {
+  manualQueue.splice(qIdx, 1);
+  saveManualQueue();
+  if (tab === "queue") render();
+}
+
+function clearManualQueue() {
+  manualQueue = [];
+  smartQueue = [];
+  saveManualQueue();
+  if (tab === "queue") render();
+}
+
+function updateQueueUI() {
+  const qTab = document.querySelector('[data-t="queue"]');
+  if (qTab) qTab.textContent = `🧾 Queue (${manualQueue.length})`;
+  const bar = $("queueHeaderBar");
+  if (bar) {
+    bar.classList.toggle("show", tab === "queue");
+    $("queueCountLabel").textContent = `${manualQueue.length} song${manualQueue.length === 1 ? "" : "s"} in queue`;
+  }
+}
+
+$("clearQueueBtn").onclick = () => clearManualQueue();
+$("playQueueNowBtn").onclick = async () => {
+  if (manualQueue.length) {
+    const nextId = manualQueue.shift();
+    saveManualQueue();
+    const idx = tracks.findIndex(t => t.id === nextId);
+    if (idx >= 0 && await load(idx)) await play();
+  } else if (smartQueue.length) {
+    const idx = smartQueue.shift();
+    if (idx >= 0 && await load(idx)) await play();
+  }
+  if (tab === "queue") render();
+};
 
 let refreshTimer = null;
 function scheduleRefresh() {
@@ -1511,19 +1623,6 @@ $("resetPlayedTodayBtn").onclick = () => {
 };
 
 /* 7. ADVANCED SYNCED LYRICS ENGINE + DURATION SCORING + VERSION PICKER + OFFSET + BULK OFFLINE SYNC */
-let tracks = [];
-let cur = -1;
-let url = null;
-let tab = "all";
-let shown = 0;
-let view = [];
-let smartQueue = [];
-let favs = jget("rishi_favs", []);
-let plays = jget("rishi_plays", {});
-let recent = jget("rishi_recent", []);
-let lyricsMap = jget("rishi_lyrics_v1", {});
-let lyricOffsets = jget("rishi_lyric_offsets_v1", {});
-
 const added = t => +(/^track_(\d+)_/.exec(t.id) || [0, 0])[1];
 const fmt = s => !isFinite(s) || s < 0 ? "0:00" : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 
@@ -1882,7 +1981,6 @@ async function fetchLyricsAutomatically(track, force = false) {
   }
 }
 
-/* Bulk Sync All Songs for Offline Use */
 let bulkSyncing = false;
 $("syncAllLyricsBtn").onclick = async () => {
   if (bulkSyncing) return;
@@ -1915,7 +2013,6 @@ $("syncAllLyricsBtn").onclick = async () => {
   alert(`Offline lyrics sync complete! Saved lyrics for ${syncedCount} new song(s).`);
 };
 
-/* Lyric Version Picker Modal */
 let pickerCandidates = [];
 
 async function openLyricVersionPicker(customQuery = "") {
@@ -2001,11 +2098,18 @@ $("fetchLyricsNowBtn").onclick = () => {
   if (tracks[cur]) fetchLyricsAutomatically(tracks[cur], true);
 };
 
-/* 8. LIBRARY & RENDERING */
+/* 8. LIBRARY & SPOTIFY-STYLE QUEUE RENDERING WITH TOUCH/DRAG REORDERING */
 function compute() {
   const rawQ = $("q").value.trim().toLowerCase();
   const cleanQ = normSearch(rawQ);
   const d = $("dir").value || "ALL";
+
+  if (tab === "queue") {
+    view = manualQueue
+      .map((id, qPos) => ({ idx: tracks.findIndex(t => t.id === id), qPos }))
+      .filter(item => item.idx >= 0);
+    return;
+  }
 
   let a = tracks.map((t, i) => i).filter(i => {
     const t = tracks[i];
@@ -2031,21 +2135,33 @@ function compute() {
   view = a;
 }
 
-function card(i) {
+function card(entry) {
+  const isQueueTab = tab === "queue";
+  const i = isQueueTab ? entry.idx : entry;
+  const qPos = isQueueTab ? entry.qPos : -1;
   const t = tracks[i];
   const on = i === cur;
   const pl = on && !au.paused;
   const f = favs.includes(t.id);
   const played = hasPlayedToday(t.id);
+
+  const qAttrs = isQueueTab ? `draggable="true" data-qpos="${qPos}" data-qid="${t.id}"` : "";
+  const handleHtml = isQueueTab ? `<div class="drag-handle" title="Touch & Drag to reorder">☰</div>` : "";
+
   return `
-    <div class="tc ${on ? "active" : ""} ${played ? "played" : ""}">
-      <div class="art">♬</div>
+    <div class="tc ${isQueueTab ? "q-item" : ""} ${on ? "active" : ""} ${played ? "played" : ""}" ${qAttrs}>
+      ${handleHtml}
+      <div class="art">${isQueueTab ? "#" + (qPos + 1) : "♬"}</div>
       <div class="tx">
         <div class="nm">${esc(t.title)}</div>
         <div class="sb">${esc(t.director)}</div>
         ${played ? '<div class="played-label">✓ PLAYED TODAY</div>' : ""}
       </div>
       <div class="acts">
+        ${isQueueTab
+          ? `<button class="btn" data-a="qdel" data-qpos="${qPos}" title="Remove from Queue">✕</button>`
+          : `<button class="btn qbtn" data-a="qadd" data-id="${t.id}" title="Add to Queue">➕</button>`
+        }
         <button class="btn fav" data-a="fav" data-id="${t.id}">${f ? "♥" : "♡"}</button>
         <button class="btn" data-a="edit" data-id="${t.id}">✎</button>
         <button class="btn" data-a="del" data-id="${t.id}">🗑</button>
@@ -2053,6 +2169,105 @@ function card(i) {
       </div>
     </div>
   `;
+}
+
+function renderSpotifyQueueView() {
+  const L = $("list");
+  let html = "";
+
+  if (cur >= 0 && tracks[cur]) {
+    const t = tracks[cur];
+    html += `<div class="queue-section-title">Now Playing</div>`;
+    html += `
+      <div class="tc active">
+        <div class="art">▶</div>
+        <div class="tx">
+          <div class="nm">${esc(t.title)}</div>
+          <div class="sb">${esc(t.director)}</div>
+        </div>
+        <div class="acts">
+          <button class="btn pri" data-a="play" data-i="${cur}">${au.paused ? "▶" : "❚❚"}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  html += `<div class="queue-section-title">Next in Queue (${manualQueue.length}) — Touch &amp; Drag ☰ to Reorder</div>`;
+  if (!view.length) {
+    html += `<div class="empty" style="padding:24px 0">Your queue is empty.<br>Tap <b>➕</b> near ♥ on any song to play it next.</div>`;
+  } else {
+    html += view.map(card).join("");
+  }
+
+  L.innerHTML = html;
+  initQueueTouchAndDrag();
+}
+
+function syncQueueOrderFromDOM() {
+  const cards = [...document.querySelectorAll("#list .tc.q-item")];
+  if (!cards.length) return;
+  manualQueue = cards.map(c => c.dataset.qid).filter(Boolean);
+  saveManualQueue();
+  cards.forEach((c, idx) => {
+    c.dataset.qpos = String(idx);
+    const art = c.querySelector(".art");
+    if (art) art.textContent = "#" + (idx + 1);
+    const delBtn = c.querySelector('[data-a="qdel"]');
+    if (delBtn) delBtn.dataset.qpos = String(idx);
+  });
+}
+
+function initQueueTouchAndDrag() {
+  const items = document.querySelectorAll("#list .tc.q-item");
+  let activeDrag = null;
+
+  items.forEach(item => {
+    // Desktop Mouse Drag & Drop
+    item.addEventListener("dragstart", () => {
+      activeDrag = item;
+      item.classList.add("dragging");
+    });
+
+    item.addEventListener("dragend", () => {
+      item.classList.remove("dragging");
+      activeDrag = null;
+      syncQueueOrderFromDOM();
+    });
+
+    item.addEventListener("dragover", e => {
+      e.preventDefault();
+      if (!activeDrag || activeDrag === item) return;
+      const rect = item.getBoundingClientRect();
+      const after = (e.clientY - rect.top) > rect.height / 2;
+      item.parentNode.insertBefore(activeDrag, after ? item.nextSibling : item);
+    });
+
+    // Mobile Touch Drag & Drop
+    const handle = item.querySelector(".drag-handle") || item;
+    handle.addEventListener("touchstart", () => {
+      activeDrag = item;
+      item.classList.add("dragging");
+    }, { passive: true });
+
+    handle.addEventListener("touchmove", e => {
+      if (!activeDrag) return;
+      e.preventDefault();
+      const touch = e.touches[0];
+      const overEl = document.elementFromPoint(touch.clientX, touch.clientY)?.closest(".tc.q-item");
+      if (overEl && overEl !== activeDrag) {
+        const rect = overEl.getBoundingClientRect();
+        const after = (touch.clientY - rect.top) > rect.height / 2;
+        overEl.parentNode.insertBefore(activeDrag, after ? overEl.nextSibling : overEl);
+      }
+    }, { passive: false });
+
+    handle.addEventListener("touchend", () => {
+      if (!activeDrag) return;
+      activeDrag.classList.remove("dragging");
+      activeDrag = null;
+      syncQueueOrderFromDOM();
+    });
+  });
 }
 
 function more(n = 40) {
@@ -2063,9 +2278,16 @@ function more(n = 40) {
 
 function render() {
   compute();
+  updateQueueUI();
   const L = $("list");
   L.innerHTML = "";
   shown = 0;
+
+  if (tab === "queue") {
+    renderSpotifyQueueView();
+    return;
+  }
+
   if (!tracks.length) {
     L.innerHTML = '<div class="empty">Your library is empty.<br>Tap <b>＋ Import</b> to add songs.</div>';
   } else if (!view.length) {
@@ -2079,6 +2301,12 @@ function refresh() {
   const y = scrollY;
   const n = shown;
   compute();
+  updateQueueUI();
+  if (tab === "queue") {
+    renderSpotifyQueueView();
+    scrollTo(0, y);
+    return;
+  }
   $("list").innerHTML = "";
   shown = 0;
   if (view.length) more(Math.max(n, 40));
@@ -2086,7 +2314,7 @@ function refresh() {
 }
 
 addEventListener("scroll", () => {
-  if (innerHeight + scrollY >= document.body.offsetHeight - 500 && shown < view.length) more();
+  if (tab !== "queue" && innerHeight + scrollY >= document.body.offsetHeight - 500 && shown < view.length) more();
 });
 
 function dirs() {
@@ -2097,7 +2325,11 @@ function dirs() {
 }
 
 $("tabs").innerHTML = [
-  ["all", "All"], ["recent", "🕘 Recent"], ["most", "🔥 Most played"], ["fav", "♥ Favourites"]
+  ["all", "All"],
+  ["recent", "🕘 Recent"],
+  ["most", "🔥 Most played"],
+  ["fav", "♥ Favourites"],
+  ["queue", `🧾 Queue (${manualQueue.length})`]
 ].map(([k, v]) => `<button class="btn ${k === "all" ? "on" : ""}" data-t="${k}">${v}</button>`).join("");
 
 $("tabs").onclick = e => {
@@ -2105,7 +2337,6 @@ $("tabs").onclick = e => {
   if (!b) return;
   tab = b.dataset.t;
   [...$("tabs").children].forEach(x => x.classList.toggle("on", x === b));
-  // Smooth tab switch animation effect
   const listEl = $("list");
   listEl.style.opacity = "0";
   listEl.style.transform = "translateY(6px)";
@@ -2131,16 +2362,14 @@ $("viewBtn").onclick = () => {
   }, 150);
 };
 
-/* 9. PLAYBACK ENGINE (PURE HARDWARE AUDIO + ZERO-DELAY AIRPODS SINGLE-TAP) */
+/* 9. PLAYBACK ENGINE (QUEUE PRIORITY FIRST -> NORMAL PLAYBACK WHEN QUEUE EMPTY) */
 let pre = null;
 let wakeLock = null;
 let userPaused = true;
 let mediaArtDataUrl = null;
-
-/* BACKGROUND-PLAY STATE */
 let resumeTimer = null;
 let resumeTries = 0;
-let ignorePauseUntil = 0;   // our own pause inside load() must not trigger auto-resume
+let ignorePauseUntil = 0;
 
 function setMediaState(state) {
   if ("mediaSession" in navigator) {
@@ -2154,9 +2383,6 @@ function cancelResume() {
   resumeTries = 0;
 }
 
-/* The phone (call, Siri, another app's audio, notification, lock) paused the song,
-   not the user: try to continue. A few attempts with growing gaps, so we never
-   spam or fight another app forever. */
 function scheduleResume() {
   if (!st.autoResume || userPaused || au.ended || busy || cur < 0) return;
   if (resumeTimer) return;
@@ -2176,7 +2402,6 @@ function scheduleResume() {
   resumeTimer = setTimeout(attempt, delays[0]);
 }
 
-/* Instant paths used by AirPods / lock screen: no waiting, no re-rendering first */
 function fastPlay() {
   userPaused = false;
   cancelResume();
@@ -2195,7 +2420,6 @@ function fastPause() {
   releaseWakeLock();
 }
 
-/* Pre-load icon-512.png as an inline Data URL so MediaSession notification never stalls in background */
 fetch("./icon-512.png")
   .then(r => r.ok ? r.blob() : null)
   .then(blob => {
@@ -2236,20 +2460,27 @@ function syncMediaPosition() {
   } catch (_) {}
 }
 
-let shuffleNext = null;   // the random song already chosen for "next" (so preloading matches)
+let shuffleNext = null;
 
-/* peek = plan only: do not consume the queue and treat the current song as already played */
 function pickNext(dir = 1, peek = false) {
+  // 1. PRIORITY: Play from Manual Queue first if any songs are queued
+  if (dir === 1 && manualQueue.length) {
+    const nextId = peek ? manualQueue[0] : manualQueue.shift();
+    if (!peek) saveManualQueue();
+    const idx = tracks.findIndex(t => t.id === nextId);
+    if (idx >= 0) return idx;
+  }
+  // 2. Voice DJ Smart Queue
   if (dir === 1 && smartQueue.length) {
     const nextIdx = peek ? smartQueue[0] : smartQueue.shift();
     if (nextIdx >= 0 && nextIdx < tracks.length) return nextIdx;
   }
+  // 3. Normal Playback when queue is empty
   if (!tracks.length) return -1;
-  if (!view.length) compute();
-  const base = view.length ? view : tracks.map((t, i) => i);
+  if (!view.length || tab === "queue") compute();
+  const base = (tab !== "queue" && view.length) ? view : tracks.map((t, i) => i);
   let pool = base.filter(i => !hasPlayedToday(tracks[i].id) && !(peek && i === cur));
   if (!pool.length) {
-    // every song has been played today: start a fresh round instead of stopping
     if (!peek) jset(DAILY_KEY, { date: localDate(), ids: [] });
     pool = base.filter(i => base.length === 1 || i !== cur);
   }
@@ -2269,7 +2500,7 @@ function pickNext(dir = 1, peek = false) {
   if (p < 0) return pool[0];
   const n = p + dir;
   if (n >= 0 && n < pool.length) return pool[n];
-  return pool[(n + pool.length) % pool.length];   // wrap around: never just stop
+  return pool[(n + pool.length) % pool.length];
 }
 
 async function load(i, preUrl) {
@@ -2282,9 +2513,6 @@ async function load(i, preUrl) {
     u = URL.createObjectURL(r.blob);
   }
 
-  // Flush the previous buffer to prevent Bluetooth "struck" clicks/stutters.
-  // Only while the app is on screen: pausing in the background can make the
-  // phone drop the audio session, and then the next song never starts.
   ignorePauseUntil = Date.now() + 400;
   const visibleNow = document.visibilityState === "visible";
   if (visibleNow) au.pause();
@@ -2313,10 +2541,16 @@ async function play() {
   userPaused = false;
   cancelResume();
   if (cur < 0 && tracks.length) {
-    compute();
-    const i = view.find(i => !hasPlayedToday(tracks[i].id));
-    if (i === undefined) return;
-    if (!await load(i)) return;
+    if (manualQueue.length) {
+      const nextId = manualQueue.shift();
+      saveManualQueue();
+      const idx = tracks.findIndex(t => t.id === nextId);
+      if (idx >= 0 && !await load(idx)) return;
+    } else {
+      compute();
+      const i = (tab === "queue" ? 0 : view.find(i => !hasPlayedToday(tracks[i].id))) ?? 0;
+      if (!await load(i)) return;
+    }
   }
   try {
     await au.play();
@@ -2375,11 +2609,6 @@ async function go(dir = 1) {
   }
 }
 
-/* NEXT-SONG PRELOAD
-   While a song plays, the next song's file is read from storage and kept ready.
-   When the song ends, the switch is then instant and synchronous. That keeps the
-   phone's audio session alive in the background, where waiting for the database
-   at that moment is what made the music stop after a song or two. */
 let preloading = false;
 let preloadedForUrl = null;
 
@@ -2401,7 +2630,6 @@ async function preloadNext() {
   }
 }
 
-/* Called inside the 'ended' event with the next song already preloaded */
 function fastSwitch(n) {
   const t = tracks[n];
   const u = pre.url;
@@ -2414,13 +2642,12 @@ function fastSwitch(n) {
   cur = n;
   au.src = u;
   au.preservesPitch = true;
-  au.playbackRate = +st.speed || 1;   // a new source resets the speed
+  au.playbackRate = +st.speed || 1;
   baseVol();
-  const p = au.play();                // synchronous inside 'ended': allowed in the background
+  const p = au.play();
   if (p && p.catch) p.catch(() => scheduleResume());
   if (oldUrl && oldUrl !== u) URL.revokeObjectURL(oldUrl);
   setMediaState("playing");
-  // screen / lock-screen bookkeeping only, the audio is already going
   $("dT").textContent = t.title;
   $("dS").textContent = t.director;
   $("bar").value = 0;
@@ -2441,7 +2668,7 @@ let ended = false;
 au.onplay = () => {
   ended = false;
   userPaused = false;
-  if (au.currentTime < 3) count();   // count a song once, not on every auto-resume
+  if (au.currentTime < 3) count();
   syncMediaPosition();
   syncIcons();
 };
@@ -2449,7 +2676,7 @@ au.onplaying = () => {
   cancelResume();
   setMediaState("playing");
   syncMediaPosition();
-  if (preloadedForUrl !== url) {      // once per song
+  if (preloadedForUrl !== url) {
     preloadedForUrl = url;
     setTimeout(preloadNext, 600);
   }
@@ -2457,7 +2684,6 @@ au.onplaying = () => {
 au.onloadedmetadata = syncMediaPosition;
 au.onpause = () => {
   syncIcons();
-  // paused by the phone (not by the user, not by a song change): continue
   if (!userPaused && !au.ended && Date.now() > ignorePauseUntil) scheduleResume();
 };
 au.onended = () => {
@@ -2485,7 +2711,6 @@ au.onended = () => {
   }
 
   if (st.repeat === "one" && finished) {
-    // repeat-one: start the same song again straight away
     au.currentTime = 0;
     const rp = au.play();
     if (rp && rp.catch) rp.catch(() => scheduleResume());
@@ -2496,9 +2721,9 @@ au.onended = () => {
   setMediaState("playing");
   const n = pickNext(1);
   if (n >= 0 && pre && pre.idx === n && pre.id === tracks[n].id) {
-    fastSwitch(n);            // instant, synchronous: survives the background
+    fastSwitch(n);
   } else {
-    go(1);                    // fallback: read the file from storage first
+    go(1);
   }
 };
 au.onerror = () => { if (!busy && tracks[cur]) go(1); };
@@ -2539,7 +2764,7 @@ $("repBtn").onclick = () => {
   sync();
 };
 
-/* DIRECT ZERO-DELAY AIRPODS / BLUETOOTH MEDIA SESSION (SINGLE-TAP PLAY/PAUSE) */
+/* DIRECT ZERO-DELAY AIRPODS / BLUETOOTH MEDIA SESSION */
 function media(t) {
   if (!("mediaSession" in navigator)) return;
   const icon192 = mediaArtDataUrl || new URL("./icon-192.png", location.href).href;
@@ -2558,12 +2783,9 @@ function media(t) {
   registerMediaHandlers();
 }
 
-/* Registered once at start-up (and refreshed per song) so AirPods / lock-screen
-   buttons work from the very first tap, in or out of the app. */
 let lastMediaAct = 0;
 const mediaLogLines = [];
 
-/* Shows the last earbud / lock-screen buttons the phone sent (Settings > Voice DJ & Audio) */
 function logMedia(text) {
   const d = new Date();
   const ts = d.toLocaleTimeString([], { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0");
@@ -2573,8 +2795,6 @@ function logMedia(text) {
   if (el) el.textContent = mediaLogLines.join("\n");
 }
 
-/* Some earbuds send a play AND a pause for ONE press, which cancel out and feel like
-   "I must press twice". Only the first command of a press is used. */
 function mediaGate(action) {
   const now = Date.now();
   const duplicate = now - lastMediaAct < 450;
@@ -2617,6 +2837,15 @@ $("list").onclick = async e => {
     const i = +b.dataset.i;
     if (i === cur) au.paused ? play() : pause();
     else if (await load(i)) play();
+  } else if (a === "qadd") {
+    addToManualQueue(id);
+    const t = tracks.find(x => x.id === id);
+    if (t) {
+      $("rvdj-reply").textContent = `Added "${cleanDisplay(t.title)}" to Queue (#${manualQueue.length}).`;
+      showDjCard(3000);
+    }
+  } else if (a === "qdel") {
+    removeFromManualQueueAt(Number(b.dataset.qpos));
   } else if (a === "fav") {
     favs = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id];
     jset("rishi_favs", favs);
@@ -2642,6 +2871,8 @@ $("list").onclick = async e => {
     } else if (i < cur) cur--;
     tracks.splice(i, 1);
     favs = favs.filter(x => x !== id);
+    manualQueue = manualQueue.filter(qid => qid !== id);
+    saveManualQueue();
     delete lyricsMap[id];
     jset("rishi_favs", favs);
     jset("rishi_lyrics_v1", lyricsMap);
@@ -2728,7 +2959,7 @@ $("files").onchange = async e => {
   render();
 };
 
-/* 11. DUAL-MODE VOICE DJ */
+/* 11. DUAL-MODE VOICE DJ (WORKING MICROPHONE + SONG/DIRECTOR/MOOD SEARCH) */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let isListening = false;
 let onlineRec = null;
@@ -3451,7 +3682,7 @@ installBtn.onclick = async () => {
 };
 addEventListener("appinstalled", () => { LS.setItem("rishi_pwa_installed", "true"); installBtn.style.display = "none"; });
 
-/* BACKGROUND KEEP-ALIVE: continue only if the PHONE stopped the song, never if the user did */
+/* BACKGROUND KEEP-ALIVE */
 function resumeIfSystemPaused() {
   if (!st.autoResume || userPaused || cur < 0 || au.ended || busy) return;
   if (au.paused) scheduleResume();
@@ -3478,6 +3709,7 @@ registerMediaHandlers();
 
 initDB().then(async () => {
   tracks = await allMeta();
+  saveManualQueue();
   dirs();
   render();
   const p = jget("rishi_pos", null);
@@ -3498,6 +3730,3 @@ initDB().then(async () => {
 
 </body>
 </html>
-
-
-
