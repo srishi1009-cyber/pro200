@@ -2235,12 +2235,13 @@ function cancelResume() {
 function scheduleResume() {
   if (!st.autoResume || userPaused || au.ended || busy || cur < 0) return;
   if (resumeTimer) return;
-  const delays = [0, 300, 900, 2000, 4000, 8000, 15000];
+  const delays = [0, 300, 900, 2000, 4000, 8000, 15000, 30000, 30000, 30000, 60000, 60000];
   const attempt = () => {
     resumeTimer = null;
     if (userPaused || !au.paused || au.ended || cur < 0) { resumeTries = 0; return; }
     const p = au.play();
     if (p && p.catch) p.catch(() => {});
+    startKeepAlive();
     resumeTries++;
     if (resumeTries < delays.length) {
       resumeTimer = setTimeout(attempt, delays[resumeTries]);
@@ -2251,11 +2252,32 @@ function scheduleResume() {
   resumeTimer = setTimeout(attempt, delays[0]);
 }
 
+/* Silent inaudible audio loop so Chrome keeps the page alive in background */
+let keepCtx = null;
+function startKeepAlive() {
+  try {
+    if (!keepCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      keepCtx = new AC();
+      const osc = keepCtx.createOscillator();
+      const g = keepCtx.createGain();
+      g.gain.value = 0.00001;          // inaudible
+      osc.frequency.value = 20;
+      osc.connect(g);
+      g.connect(keepCtx.destination);
+      osc.start();
+    }
+    if (keepCtx.state === "suspended") keepCtx.resume();
+  } catch (_) {}
+}
+
 function fastPlay() {
   userPaused = false;
   cancelResume();
   if (cur < 0 || !au.currentSrc) { play(); return; }
   setMediaState("playing");
+  startKeepAlive();
   const p = au.play();
   if (p && p.catch) p.catch(() => setMediaState(au.paused ? "paused" : "playing"));
   requestWakeLock();
@@ -2400,6 +2422,7 @@ async function play() {
   }
   try {
     await au.play();
+    startKeepAlive();
     if (tracks[cur]) media(tracks[cur]);
     syncMediaPosition();
     requestWakeLock();
@@ -3256,6 +3279,7 @@ function startHybridVoiceDj(targetSearchBar = false) {
     return;
   }
 
+  let gotResult = false;
   onlineRec = new SR();
   onlineRec.lang = st.voiceLang === "ta-IN" ? "ta-IN" : "en-US";
   onlineRec.continuous = false;
@@ -3278,6 +3302,7 @@ function startHybridVoiceDj(targetSearchBar = false) {
   };
 
   onlineRec.onresult = e => {
+    gotResult = true;
     const finalAlts = [];
     for (let j = 0; j < e.results[0].length; j++) {
       finalAlts.push(e.results[0][j].transcript.trim());
@@ -3313,6 +3338,7 @@ function startHybridVoiceDj(targetSearchBar = false) {
     $("mic").classList.remove("on");
     $("q").placeholder = "Search songs or directors...";
     onlineRec = null;
+    if (!gotResult && wasPlaying && userPaused) play();   // resume if nothing was heard
   };
 
   try {
@@ -3537,6 +3563,7 @@ function resumeIfSystemPaused() {
 
 document.addEventListener("visibilitychange", () => {
   resumeIfSystemPaused();
+  if (!userPaused) startKeepAlive();
   if (document.visibilityState === "visible" && !userPaused && !au.paused) requestWakeLock();
 });
 window.addEventListener("pageshow", resumeIfSystemPaused);
