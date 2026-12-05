@@ -42,7 +42,6 @@
   -webkit-tap-highlight-color:transparent;
 }
 
-/* LOCK ZOOM & PREVENT PINCH/DOUBLE-TAP ZOOM */
 html {
   touch-action:pan-x pan-y;
   -webkit-text-size-adjust:100%;
@@ -241,8 +240,7 @@ select:focus { border-color:var(--accent); outline:none; }
 }
 .tc.active { border-color:var(--accent); box-shadow:0 0 18px rgba(var(--rgb),.25); }
 .tc.played { border-color:rgba(34,197,94,.35); }
-.tc.q-item { cursor:grab; user-select:none; }
-.tc.q-item:active { cursor:grabbing; }
+.tc.q-item { touch-action: none; user-select: none; }
 .tc.dragging {
   opacity:0.92;
   transform:scale(1.03);
@@ -917,7 +915,7 @@ body.compact #rvdj-widget { bottom:calc(90px + env(safe-area-inset-bottom)); }
 <input type="file" id="files" accept="audio/*" multiple hidden>
 <audio id="au" preload="auto" playsinline webkit-playsinline></audio>
 
-<!-- FULL-SCREEN ADVANCED LYRICS STUDIO + TAP-TO-SEEK + VERSION PICKER -->
+<!-- FULL-SCREEN ADVANCED LYRICS STUDIO -->
 <div id="lyricStudio" aria-hidden="true">
   <div class="studio-glow"></div>
 
@@ -1390,7 +1388,7 @@ const delRec = id => new Promise((res, rej) => {
   t.onerror = () => rej(t.error);
 });
 
-/* 5. SETTINGS (PURE ORIGINAL HARDWARE AUDIO) */
+/* 5. SETTINGS */
 const DEF = {
   theme: "system",
   accent: "#1d72fe",
@@ -1541,7 +1539,7 @@ let url = null;
 let tab = "all";
 let shown = 0;
 let view = [];
-let manualQueue = jget("rishi_manual_queue_v1", []); // User-added Spotify Queue (array of track IDs)
+let manualQueue = jget("rishi_manual_queue_v1", []);
 let smartQueue = [];
 let favs = jget("rishi_favs", []);
 let plays = jget("rishi_plays", {});
@@ -1553,7 +1551,6 @@ function saveManualQueue() {
   manualQueue = manualQueue.filter(id => tracks.some(t => t.id === id));
   jset("rishi_manual_queue_v1", manualQueue);
   updateQueueUI();
-  // Refresh preloaded next track so adding to queue immediately takes priority after the current song
   if (cur >= 0 && !au.paused) {
     if (pre) { URL.revokeObjectURL(pre.url); pre = null; }
     preloadNext();
@@ -1622,7 +1619,7 @@ $("resetPlayedTodayBtn").onclick = () => {
   alert("All 'Played Today' badges have been reset.");
 };
 
-/* 7. ADVANCED SYNCED LYRICS ENGINE + DURATION SCORING + VERSION PICKER + OFFSET + BULK OFFLINE SYNC */
+/* 7. ADVANCED SYNCED LYRICS ENGINE */
 const added = t => +(/^track_(\d+)_/.exec(t.id) || [0, 0])[1];
 const fmt = s => !isFinite(s) || s < 0 ? "0:00" : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 
@@ -1663,7 +1660,7 @@ function renderStudioLyrics(t, lines, activeIdx, rebuildAll) {
   if (!t) {
     studioTitle.textContent = "No track playing";
     studioSub.textContent = "Select a song to view synced lyrics";
-    studioScroll.innerHTML = '<div class="studio-empty">Select a song from your library to view synced lyrics.</div>';
+    studioScroll.innerHTML = '<div class="studio-empty">Select a song to view synced lyrics.</div>';
     return;
   }
 
@@ -1824,117 +1821,6 @@ function clearCurrentLyrics() {
 $("clearLyricsBtn").onclick = clearCurrentLyrics;
 $("studioClearBtn").onclick = clearCurrentLyrics;
 
-function waitForTrackDuration(timeoutMs = 2500) {
-  if (isFinite(au.duration) && au.duration > 0) return Promise.resolve(au.duration);
-  return new Promise(resolve => {
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      au.removeEventListener("loadedmetadata", finish);
-      resolve(isFinite(au.duration) && au.duration > 0 ? au.duration : 0);
-    };
-    au.addEventListener("loadedmetadata", finish, { once: true });
-    setTimeout(finish, timeoutMs);
-  });
-}
-
-function scoreLyricCandidate(cand, targetTitle, targetArtist, trackDur) {
-  if (!cand || (!cand.syncedLyrics && !cand.plainLyrics)) return -1;
-  const candTitle = cand.trackName || cand.name || "";
-  const candArtist = cand.artistName || "";
-  const candAlbum = cand.albumName || "";
-
-  const tNorm = normSearch(targetTitle);
-  const cNorm = normSearch(candTitle);
-  const tSkel = skeleton(targetTitle);
-  const cSkel = skeleton(candTitle);
-
-  let score = 0;
-  if (cNorm && tNorm) {
-    if (cNorm === tNorm) score += 120;
-    else if (cNorm.includes(tNorm) || tNorm.includes(cNorm)) score += 75;
-    else if (cSkel && tSkel && (cSkel === tSkel || cSkel.includes(tSkel) || tSkel.includes(cSkel))) score += 60;
-    else score -= 80;
-  }
-
-  if (targetArtist) {
-    const aNorm = normSearch(targetArtist);
-    const caNorm = normSearch(candArtist + " " + candAlbum);
-    const aSkel = skeleton(targetArtist);
-    const caSkel = skeleton(candArtist + " " + candAlbum);
-    if (aNorm && caNorm.includes(aNorm)) score += 65;
-    else if (aSkel && caSkel.includes(aSkel)) score += 50;
-  }
-
-  if (trackDur > 0 && cand.duration > 0) {
-    const diff = Math.abs(cand.duration - trackDur);
-    if (diff <= 2) score += 90;
-    else if (diff <= 5) score += 65;
-    else if (diff <= 10) score += 25;
-    else if (diff > 20) score -= 75;
-  }
-
-  if (cand.syncedLyrics) score += 35;
-  return score;
-}
-
-async function queryLrclibCandidates(track, customQuery = "", explicitDur = null) {
-  const rawTitle = cleanDisplay(track.title);
-  const phoneticTitle = tamilToEnglishPhonetic(rawTitle);
-  const artistClean = track.director && track.director !== "UNKNOWN DIRECTOR" ? cleanDisplay(track.director) : "";
-  const trackDur = explicitDur !== null ? explicitDur : await waitForTrackDuration();
-
-  const candidateMap = new Map();
-  const addItems = arr => {
-    if (!Array.isArray(arr)) return;
-    for (const item of arr) {
-      if (item && (item.syncedLyrics || item.plainLyrics)) {
-        candidateMap.set(item.id || `${item.trackName}_${item.artistName}_${item.duration}`, item);
-      }
-    }
-  };
-
-  if (customQuery) {
-    const r = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(customQuery)}`, { mode: "cors" });
-    if (r.ok) addItems(await r.json());
-  } else {
-    if (artistClean && trackDur > 0) {
-      try {
-        const u = `https://lrclib.net/api/get?track_name=${encodeURIComponent(rawTitle)}&artist_name=${encodeURIComponent(artistClean)}&duration=${Math.round(trackDur)}`;
-        const gr = await fetch(u, { mode: "cors" });
-        if (gr.ok) {
-          const exact = await gr.json();
-          if (exact && (exact.syncedLyrics || exact.plainLyrics)) addItems([exact]);
-        }
-      } catch (_) {}
-    }
-
-    const searchQueries = new Set();
-    if (artistClean) searchQueries.add(`${rawTitle} ${artistClean}`);
-    searchQueries.add(rawTitle);
-    if (phoneticTitle.toLowerCase() !== rawTitle.toLowerCase()) {
-      searchQueries.add(phoneticTitle);
-      if (artistClean) searchQueries.add(`${phoneticTitle} ${tamilToEnglishPhonetic(artistClean)}`);
-    }
-
-    for (const qStr of searchQueries) {
-      try {
-        const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(qStr)}`, { mode: "cors" });
-        if (res.ok) addItems(await res.json());
-      } catch (_) {}
-      const earlyBest = [...candidateMap.values()].map(c => ({
-        c, s: scoreLyricCandidate(c, rawTitle, artistClean, trackDur)
-      })).sort((a, b) => b.s - a.s)[0];
-      if (earlyBest && earlyBest.s >= 180) break;
-    }
-  }
-
-  return [...candidateMap.values()]
-    .map(c => ({ item: c, score: scoreLyricCandidate(c, customQuery || rawTitle, artistClean, trackDur) }))
-    .sort((a, b) => b.score - a.score);
-}
-
 async function fetchLyricsAutomatically(track, force = false) {
   if (!track) return;
   if (!force && !st.autoLyrics) return;
@@ -1955,63 +1841,26 @@ async function fetchLyricsAutomatically(track, force = false) {
     return;
   }
 
-  $("liveLyricTxt").textContent = `🔍 Matching exact lyrics for ${titleClean}...`;
-  $("settingsLiveLyric").textContent = `🔍 Matching exact lyrics & duration for "${titleClean}"...`;
-
   try {
-    const ranked = await queryLrclibCandidates(track);
-    const best = ranked[0];
-
-    if (best && best.score >= 55) {
-      lyricsMap[track.id] = best.item.syncedLyrics || best.item.plainLyrics;
-      jset("rishi_lyrics_v1", lyricsMap);
-      lastActiveLyricIdx = -1;
-      lastRenderedTrackId = null;
-      updateSyncedLyrics(true);
-      return;
+    const qStr = `${titleClean} ${track.director !== "UNKNOWN DIRECTOR" ? cleanDisplay(track.director) : ""}`.trim();
+    const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(qStr)}`, { mode: "cors" });
+    if (res.ok) {
+      const items = await res.json();
+      const best = items.find(x => x.syncedLyrics || x.plainLyrics);
+      if (best) {
+        lyricsMap[track.id] = best.syncedLyrics || best.plainLyrics;
+        jset("rishi_lyrics_v1", lyricsMap);
+        lastActiveLyricIdx = -1;
+        lastRenderedTrackId = null;
+        updateSyncedLyrics(true);
+        return;
+      }
     }
-
-    $("settingsLiveLyric").textContent = "No exact duration match — tap '🎯 Versions' to pick manually";
-    $("liveLyricTxt").textContent = `♪ ${titleClean} (Tap LYRICS ⤢ → 🎯 Versions)`;
     renderStudioLyrics(track, [], -1, true);
   } catch (_) {
-    $("liveLyricTxt").textContent = `♪ ${titleClean} — ${cleanDisplay(track.director)}`;
-    $("settingsLiveLyric").textContent = "Server unreachable — tap '📂 .lrc' for offline lyrics";
     renderStudioLyrics(track, [], -1, true);
   }
 }
-
-let bulkSyncing = false;
-$("syncAllLyricsBtn").onclick = async () => {
-  if (bulkSyncing) return;
-  if (!navigator.onLine) return alert("Connect to the internet once to download lyrics for offline use.");
-  const missing = tracks.filter(t => !lyricsMap[t.id]);
-  if (!missing.length) return alert("All songs in your library already have lyrics saved offline!");
-
-  bulkSyncing = true;
-  const btn = $("syncAllLyricsBtn");
-  let syncedCount = 0;
-
-  for (let i = 0; i < missing.length; i++) {
-    const t = missing[i];
-    btn.textContent = `Syncing ${i + 1}/${missing.length}...`;
-    try {
-      const ranked = await queryLrclibCandidates(t, "", 0);
-      const best = ranked[0];
-      if (best && best.score >= 55) {
-        lyricsMap[t.id] = best.item.syncedLyrics || best.item.plainLyrics;
-        syncedCount++;
-      }
-    } catch (_) {}
-    await new Promise(r => setTimeout(r, 180));
-  }
-
-  jset("rishi_lyrics_v1", lyricsMap);
-  bulkSyncing = false;
-  btn.textContent = "⚡ Sync All Offline";
-  updateSyncedLyrics(true);
-  alert(`Offline lyrics sync complete! Saved lyrics for ${syncedCount} new song(s).`);
-};
 
 let pickerCandidates = [];
 
@@ -2025,30 +1874,32 @@ async function openLyricVersionPicker(customQuery = "") {
   $("pickerResults").innerHTML = "";
 
   try {
-    const ranked = await queryLrclibCandidates(t, customQuery);
-    pickerCandidates = ranked.map(x => x.item);
-    if (!pickerCandidates.length) {
-      $("pickerStatus").textContent = "No lyrics found. Try editing the search box above (e.g., song + movie name).";
-      return;
-    }
-    const trackDur = isFinite(au.duration) && au.duration > 0 ? fmt(au.duration) : "—";
-    $("pickerStatus").textContent = `Your audio length: ${trackDur} • Tap a version below to apply:`;
-    $("pickerResults").innerHTML = pickerCandidates.map((c, idx) => {
-      const badge = c.syncedLyrics ? "⏱️ SYNCED" : "📄 PLAIN";
-      const firstLine = parseLyrics(c.syncedLyrics || c.plainLyrics)[0]?.text || "";
-      return `
-        <div class="lyric-cand" data-pidx="${idx}">
-          <div class="lyric-cand-top">
-            <span>${esc(c.trackName || c.name || "Untitled")}</span>
-            <span style="color:var(--accent);font-size:11px">${badge} • ${fmt(c.duration)}</span>
+    const q = customQuery || cleanDisplay(t.title);
+    const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { mode: "cors" });
+    if (res.ok) {
+      pickerCandidates = await res.json();
+      if (!pickerCandidates.length) {
+        $("pickerStatus").textContent = "No lyrics found.";
+        return;
+      }
+      $("pickerStatus").textContent = `Found ${pickerCandidates.length} version(s). Tap one to apply:`;
+      $("pickerResults").innerHTML = pickerCandidates.map((c, idx) => {
+        const badge = c.syncedLyrics ? "⏱️ SYNCED" : "📄 PLAIN";
+        const firstLine = parseLyrics(c.syncedLyrics || c.plainLyrics)[0]?.text || "";
+        return `
+          <div class="lyric-cand" data-pidx="${idx}">
+            <div class="lyric-cand-top">
+              <span>${esc(c.trackName || c.name || "Untitled")}</span>
+              <span style="color:var(--accent);font-size:11px">${badge} • ${fmt(c.duration)}</span>
+            </div>
+            <div class="lyric-cand-sub">${esc(c.artistName || "Unknown Artist")}</div>
+            <div class="lyric-cand-snippet">♪ ${esc(firstLine)}</div>
           </div>
-          <div class="lyric-cand-sub">${esc(c.artistName || "Unknown Artist")}${c.albumName ? " • " + esc(c.albumName) : ""}</div>
-          <div class="lyric-cand-snippet">♪ ${esc(firstLine)}</div>
-        </div>
-      `;
-    }).join("");
+        `;
+      }).join("");
+    }
   } catch (_) {
-    $("pickerStatus").textContent = "Internet connection required to search lyric versions.";
+    $("pickerStatus").textContent = "Internet connection required.";
   }
 }
 
@@ -2222,7 +2073,6 @@ function initQueueTouchAndDrag() {
   let activeDrag = null;
 
   items.forEach(item => {
-    // Desktop Mouse Drag & Drop
     item.addEventListener("dragstart", () => {
       activeDrag = item;
       item.classList.add("dragging");
@@ -2242,7 +2092,6 @@ function initQueueTouchAndDrag() {
       item.parentNode.insertBefore(activeDrag, after ? item.nextSibling : item);
     });
 
-    // Mobile Touch Drag & Drop
     const handle = item.querySelector(".drag-handle") || item;
     handle.addEventListener("touchstart", () => {
       activeDrag = item;
@@ -2362,7 +2211,7 @@ $("viewBtn").onclick = () => {
   }, 150);
 };
 
-/* 9. PLAYBACK ENGINE (QUEUE PRIORITY FIRST -> NORMAL PLAYBACK WHEN QUEUE EMPTY) */
+/* 9. PLAYBACK ENGINE WITH ROBUST BACKGROUND-PLAY & MEDIA SESSION KEEP-ALIVE */
 let pre = null;
 let wakeLock = null;
 let userPaused = true;
@@ -2463,19 +2312,16 @@ function syncMediaPosition() {
 let shuffleNext = null;
 
 function pickNext(dir = 1, peek = false) {
-  // 1. PRIORITY: Play from Manual Queue first if any songs are queued
   if (dir === 1 && manualQueue.length) {
     const nextId = peek ? manualQueue[0] : manualQueue.shift();
     if (!peek) saveManualQueue();
     const idx = tracks.findIndex(t => t.id === nextId);
     if (idx >= 0) return idx;
   }
-  // 2. Voice DJ Smart Queue
   if (dir === 1 && smartQueue.length) {
     const nextIdx = peek ? smartQueue[0] : smartQueue.shift();
     if (nextIdx >= 0 && nextIdx < tracks.length) return nextIdx;
   }
-  // 3. Normal Playback when queue is empty
   if (!tracks.length) return -1;
   if (!view.length || tab === "queue") compute();
   const base = (tab !== "queue" && view.length) ? view : tracks.map((t, i) => i);
@@ -2764,7 +2610,7 @@ $("repBtn").onclick = () => {
   sync();
 };
 
-/* DIRECT ZERO-DELAY AIRPODS / BLUETOOTH MEDIA SESSION */
+/* DIRECT ZERO-DELAY AIRPODS / BLUETOOTH MEDIA SESSION KEEP-ALIVE */
 function media(t) {
   if (!("mediaSession" in navigator)) return;
   const icon192 = mediaArtDataUrl || new URL("./icon-192.png", location.href).href;
@@ -2959,7 +2805,7 @@ $("files").onchange = async e => {
   render();
 };
 
-/* 11. DUAL-MODE VOICE DJ (WORKING MICROPHONE + SONG/DIRECTOR/MOOD SEARCH) */
+/* 11. DUAL-MODE VOICE DJ */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let isListening = false;
 let onlineRec = null;
@@ -3132,7 +2978,7 @@ function scoreSongsByVoice(rawQuery) {
 
     if (qSkel && tSkel === qSkel) score += 120;
     else if (qSkel && tSkel.includes(qSkel) && qSkel.length >= 3) score += 85;
-    else if (tSkel && qSkel.includes(tSkel) && tSkel.length >= 3) score += 80;
+    else if (tSkel && qSkel.includes(tSkel) && qSkel.length >= 3) score += 80;
     if (qSkel && dSkel && (dSkel.includes(qSkel) || qSkel.includes(dSkel)) && qSkel.length >= 3) score += 90;
 
     words.forEach(w => {
@@ -3682,7 +3528,7 @@ installBtn.onclick = async () => {
 };
 addEventListener("appinstalled", () => { LS.setItem("rishi_pwa_installed", "true"); installBtn.style.display = "none"; });
 
-/* BACKGROUND KEEP-ALIVE */
+/* BACKGROUND KEEP-ALIVE: continue playing when phone locks or switching apps */
 function resumeIfSystemPaused() {
   if (!st.autoResume || userPaused || cur < 0 || au.ended || busy) return;
   if (au.paused) scheduleResume();
