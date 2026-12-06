@@ -3575,6 +3575,31 @@ setInterval(() => {
   else if (!au.paused) syncMediaPosition();
 }, 2000);
 
+/* DIAGNOSTIC LOG (shows in Settings under "Earbud / lock-screen buttons received") */
+(function () {
+  const KEY = "rishi_bg_log";
+  const lines = jget(KEY, []);
+  const add = txt => {
+    const d = new Date();
+    lines.unshift(d.toLocaleTimeString([], { hour12: false }) + "  " + txt);
+    if (lines.length > 14) lines.length = 14;
+    jset(KEY, lines);
+    const el = $("mediaLog");
+    if (el) el.textContent = lines.join("\n");
+  };
+  const saveState = () => jset("rishi_bg_state", { playing: !au.paused, hidden: document.visibilityState === "hidden" });
+  const last = jget("rishi_bg_state", null);
+  if (last && last.playing && last.hidden) add("PAGE WAS KILLED/RELOADED while playing in background");
+  add("page loaded");
+  document.addEventListener("visibilitychange", () => { add("visibility: " + document.visibilityState + " | audio " + (au.paused ? "paused" : "playing")); saveState(); });
+  document.addEventListener("freeze", () => add("page FROZEN by Chrome"));
+  document.addEventListener("resume", () => add("page resumed"));
+  window.addEventListener("pagehide", () => { add("pagehide"); saveState(); });
+  au.addEventListener("pause", () => { add("audio paused | userPaused=" + userPaused + " | hidden=" + (document.visibilityState === "hidden")); saveState(); });
+  au.addEventListener("play", () => { add("audio playing"); saveState(); });
+  au.addEventListener("error", () => add("audio ERROR code " + (au.error && au.error.code)));
+})();
+
 /* 14. INIT */
 apply();
 sync();
